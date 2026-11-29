@@ -14,17 +14,12 @@ App Menu replaces the stock app list with a big grid made for a remote and for t
 
 ## Download
 
-**Version 23.0.** [AppMenu-23.0.apk](https://github.com/drugoj00/app-menu/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/app-menu/releases)
+**Version 24.0.** [AppMenu-24.0.apk](https://github.com/drugoj00/app-menu/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/app-menu/releases)
 
-SHA-256: `d86cfb4031d0defc230ec8ac09ee0825f64253eaddc404ab165ea5df8cf4cda2`
+SHA-256: `9a3c7ca4e5631a46f7b355f1b7fa89fdb9617db7714185993ce869b352a033b2`
 
-## What's new in 23.0
+## What's new in 24.0
 
-- The dock shows all chosen apps, not just 12
-- Internet wallpapers: people are now filtered out
-- Flying items slow down TV boxes less
-- Dock settings: one "Dock apps" row instead of two
-- Fixed: the remote focus jumped from the end of the dock to the clock
 - Bug fixes
 
 ## Features
@@ -62,7 +57,7 @@ SHA-256: `d86cfb4031d0defc230ec8ac09ee0825f64253eaddc404ab165ea5df8cf4cda2`
 
 ## Quick start
 
-1. Download AppMenu-23.0.apk and install it (allow installing from this source if Android asks). The icon “App Menu” appears in the list of apps (on a TV box in the Leanback launcher).
+1. Download AppMenu-24.0.apk and install it (allow installing from this source if Android asks). The icon “App Menu” appears in the list of apps (on a TV box in the Leanback launcher).
 2. Open it: apps are launched with OK or a tap, a long press (or holding OK, or the Menu key) opens the action card. To use it instead of the stock menu turn on “Launcher mode” in Settings.
 3. To act on other apps connect ADB: Settings → “Connect ADB”. Android 9 and older TV boxes with network ADB connect by themselves. Android 11+: turn on the “App Menu” service in Accessibility once, press “Connect automatically”. Android 10 and older: run adb tcpip 5555 once from a computer (repeat after a reboot). With root none of this is needed: allow root for the app once and it connects by itself.
 
