@@ -1,8 +1,10 @@
-@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 package app.tvapps
 
 import androidx.compose.ui.draw.drawBehind
 import android.widget.Toast
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -246,7 +248,9 @@ fun InstallDialog(files: List<ApkFile>, onClose: () -> Unit) {
                 val sc = rememberScrollState()
                 Column(Modifier.heightIn(max = 340.dp).pageKeys(sc, scope).verticalScrollbar(sc).verticalScroll(sc).padding(end = ScrollbarMath.RESERVE_DP.dp)) { res.forEach { FocusItem { ResRow(it) } } }
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // 28.11.2026: «вниз» пультом из списка файлов всегда приводит на главную кнопку («Установить», после установки «Закрыть»);
+            // раньше ближайшей по положению оказывалась «Отмена»
+            FlowRow(Modifier.focusProperties { enter = { fr } }.focusGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (res == null) {
                     // порядок по просьбе пользователя: сначала «Установить», потом «Отмена»
                     ActionRow(HIcons.download, stringResource(R.string.install_go, chosen.size), "", Modifier.focusRequester(fr)) {

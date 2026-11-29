@@ -69,7 +69,7 @@ object CrashGuard {
     /** Записать в журнал и пересоздать окна (то, что на экране, сразу; остальные при возврате). true: падение погашено. */
     private fun onRace(e: Throwable): Boolean {
         swallowed++
-        android.util.Log.w(TAG, "Compose: запрос прокрутки к плитке до размещения родителей (погашено, окно пересоздаётся): " + e.message)
+        android.util.Log.w(TAG, "Compose: запрос прокрутки к плитке до размещения родителей (погашено, окно пересоздаётся): " + e.message, e)
         val top = resumed?.get()
         android.util.Log.i(TAG, "CrashGuard: окно на экране: " + (top?.javaClass?.simpleName ?: "нет"))
         synchronized(live) { for (k in live.keys.toList()) if (k !== top) live[k] = true }

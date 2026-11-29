@@ -61,8 +61,8 @@ object Alarms {
         return null
     }
 
-    private fun pi(ctx: Context, id: String): PendingIntent {
-        val i = Intent(ctx, AlarmReceiver::class.java).setAction(ACTION).putExtra("id", id)
+    private fun pi(ctx: Context, id: String, at: Long = 0L): PendingIntent {
+        val i = Intent(ctx, AlarmReceiver::class.java).setAction(ACTION).putExtra("id", id).putExtra("at", at)
         return PendingIntent.getBroadcast(ctx.applicationContext, id.hashCode(), i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
@@ -83,8 +83,8 @@ object Alarms {
 
     private fun arm(app: Context, am: AlarmManager, id: String, at: Long) {
         val show = PendingIntent.getActivity(app, 7, Intent(app, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val ok = runCatching { am.setAlarmClock(AlarmManager.AlarmClockInfo(at, show), pi(app, id)) }.isSuccess
-        if (!ok) runCatching { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi(app, id)) }      // нет права на точные будильники: срабатывает чуть неточно
+        val ok = runCatching { am.setAlarmClock(AlarmManager.AlarmClockInfo(at, show), pi(app, id, at)) }.isSuccess
+        if (!ok) runCatching { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi(app, id, at)) }      // нет права на точные будильники: срабатывает чуть неточно
     }
 
     /** Отложить ещё на [minutes] минут (повтор той же записи). */
@@ -92,6 +92,13 @@ object Alarms {
         val app = ctx.applicationContext
         arm(app, app.getSystemService(Context.ALARM_SERVICE) as AlarmManager, id, System.currentTimeMillis() + minutes * 60_000L)
     }
+
+    /**
+     * 28.11.2026 (X96): у приставки нет батарейки часов. После включения дата отставала на 88 дней, будильник ставился по ней, а когда часы подтянулись
+     * из сети, система сочла его просроченным и звонила ночью. Звонок, опоздавший больше чем на [LATE_MS], не настоящий.
+     */
+    private const val LATE_MS = 10 * 60_000L
+    fun missed(at: Long, now: Long = System.currentTimeMillis()): Boolean = at > 0 && now - at > LATE_MS
 
     /** Сработал: разовый выключается, остальные встают на следующий день. */
     fun fired(ctx: Context, id: String) {
@@ -118,6 +125,13 @@ class AlarmReceiver : BroadcastReceiver() {
         val id = intent.getStringExtra("id") ?: return
         val app = ctx.applicationContext
         val a = Alarms.get(app, id) ?: return
+        val at = intent.getLongExtra("at", 0L)
+        if (Alarms.missed(at)) {
+            // не звоним и разовый не выключаем: все будильники ставятся заново по правильным часам
+            android.util.Log.i("TVApps", "будильник пропущен: опоздал на " + (System.currentTimeMillis() - at) / 60_000L + " мин (часы переставились)")
+            Alarms.rearmAll(app)
+            return
+        }
         Alarms.fired(app, id)
         runCatching {
             app.startActivity(Intent(app, AlarmActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)

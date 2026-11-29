@@ -301,8 +301,16 @@ object WallNet {
 
     // ---------- Openverse ----------
     private fun openverse(cat: String, today: Boolean, portrait: Boolean): List<WallPic> {
-        val base = "https://api.openverse.org/v1/images/?license=cc0,by&page_size=20" + (if (portrait) "&aspect_ratio=tall" else "") + "&q=" + enc(term("openverse", cat))
+        val words = term("openverse", cat)
         val page = if (today) 1 + Calendar.getInstance().get(Calendar.DAY_OF_YEAR) % 5 else 1 + rnd.nextInt(5)
+        return openversePage(words, page, portrait)
+            .ifEmpty { openversePage(words, 1, portrait) }
+            // по некоторым темам (космос) служба отдаёт только мелкие копии: тогда просим одни крупные
+            .ifEmpty { openversePage(if (cat == "space") "nebula" else words.substringBefore(' '), 1, false, "&size=large") }
+    }
+
+    private fun openversePage(words: String, page: Int, portrait: Boolean, extra: String = ""): List<WallPic> {
+        val base = "https://api.openverse.org/v1/images/?license=cc0,by&page_size=20" + (if (portrait) "&aspect_ratio=tall" else "") + extra + "&q=" + enc(words)
         val body = try { http("$base&page=$page") } catch (e: WallErr) { if (e.kind == "http") http("$base&page=1") else throw e }
         val arr = JSONObject(body).optJSONArray("results") ?: return emptyList()
         val out = ArrayList<WallPic>()

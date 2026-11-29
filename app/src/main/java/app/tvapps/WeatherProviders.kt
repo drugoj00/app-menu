@@ -81,7 +81,19 @@ internal object WxProviders {
         f.parse(s.take(19))!!.time
     }.getOrDefault(0L)
 
-    private fun zoneOf(p: WxPlace): TimeZone = p.tz?.let { TimeZone.getTimeZone(it) } ?: TimeZone.getDefault()
+    /** Новые имена поясов, которых не знают старые Android: без замены время молча считалось бы по Гринвичу. */
+    private val OLD_NAMES = mapOf("Europe/Kyiv" to "Europe/Kiev", "America/Nuuk" to "America/Godthab", "America/Ciudad_Juarez" to "America/Ojinaga",
+        "Pacific/Kanton" to "Pacific/Enderbury", "Asia/Kolkata" to "Asia/Calcutta", "Asia/Ho_Chi_Minh" to "Asia/Saigon", "Asia/Yangon" to "Asia/Rangoon")
+
+    /** Пояс по имени; null, если такого имени это устройство не знает (TimeZone.getTimeZone вернул бы Гринвич). */
+    private fun zone(id: String?): TimeZone? {
+        if (id.isNullOrBlank()) return null
+        val known = TimeZone.getAvailableIDs()
+        val name = if (id in known) id else OLD_NAMES[id]?.takeIf { it in known } ?: return null
+        return TimeZone.getTimeZone(name)
+    }
+
+    private fun zoneOf(p: WxPlace): TimeZone = zone(p.tz) ?: TimeZone.getDefault()
     private fun fmt(pattern: String, zone: TimeZone, t: Long): String { val f = SimpleDateFormat(pattern, Locale.US); f.timeZone = zone; return f.format(java.util.Date(t)) }
 
     /** «07:03 AM» → «07:03». */
@@ -294,7 +306,7 @@ internal object WxProviders {
     fun wapi(p: WxPlace, key: String, get: (String, Map<String, String>) -> String, now: Long): JSONObject {
         val j = JSONObject(get(String.format(Locale.US, "https://api.weatherapi.com/v1/forecast.json?key=%s&q=%.4f,%.4f&days=7&aqi=no&alerts=no", java.net.URLEncoder.encode(key, "UTF-8"), p.lat, p.lon), emptyMap()))
         val c = j.getJSONObject("current")
-        val tz = TimeZone.getTimeZone(j.optJSONObject("location")?.optString("tz_id").orEmpty().ifEmpty { zoneOf(p).id })
+        val tz = zone(j.optJSONObject("location")?.optString("tz_id")) ?: zoneOf(p)
         val fd = j.getJSONObject("forecast").getJSONArray("forecastday")
         val days = JSONArray(); val hours = JSONArray()
         val nowKey = fmt("yyyy-MM-dd HH", tz, now)
@@ -370,7 +382,7 @@ internal object WxProviders {
 
     fun visual(p: WxPlace, key: String, get: (String, Map<String, String>) -> String, now: Long): JSONObject {
         val j = JSONObject(get(String.format(Locale.US, "https://weather.visualcrossing.com/VisualCrossingWebServices/rest/services/timeline/%.4f,%.4f?unitGroup=metric&include=days,hours,current&contentType=json&key=%s", p.lat, p.lon, java.net.URLEncoder.encode(key, "UTF-8")), emptyMap()))
-        val tz = TimeZone.getTimeZone(j.optString("timezone").ifEmpty { zoneOf(p).id })
+        val tz = zone(j.optString("timezone")) ?: zoneOf(p)
         val c = j.getJSONObject("currentConditions")
         val ds = j.getJSONArray("days")
         val days = JSONArray(); val hours = JSONArray()
@@ -413,7 +425,7 @@ internal object WxProviders {
             val d = fd.getJSONObject(i)
             days.put(dayObj(d.getString("valid_date"), wbCode(d.getJSONObject("weather").getInt("code")), d.getDouble("max_temp"), d.getDouble("min_temp")))
         }
-        val zone = cur.optString("timezone").takeIf { it.isNotEmpty() }?.let { TimeZone.getTimeZone(it) } ?: zoneOf(p)
+        val zone = zone(cur.optString("timezone")) ?: zoneOf(p)
         val sun = sunTimes(p.lat, p.lon, zone, now)
         return assemble(cur.getDouble("temp"), wbCode(cur.getJSONObject("weather").getInt("code")), cur.optDouble("wind_spd", 0.0), days,
             cur.optDouble("app_temp").takeIf { !it.isNaN() }, cur.optDouble("rh").takeIf { !it.isNaN() }, cur.optDouble("pres").takeIf { !it.isNaN() }, sun?.first, sun?.second, JSONArray())

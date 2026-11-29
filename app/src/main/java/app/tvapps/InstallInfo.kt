@@ -104,9 +104,13 @@ object InstallInfo {
     suspend fun confirm(ctx: Context, files: List<File>, fallbackName: String, note: String = ""): Boolean {
         val info = withContext(Dispatchers.IO) { describe(ctx.applicationContext, files, fallbackName) }.let { if (note.isEmpty()) it else Info(it.name, it.icon, it.pkg, it.newName, it.newCode, it.oldName, it.oldCode, it.sizeMb, it.sig, it.downgrade, it.parts, note) }
         val d = CompletableDeferred<Boolean>()
-        withContext(Dispatchers.Main) { req = Req(info, d) }
-        return try { d.await() } finally { withContext(Dispatchers.Main) { req = null } }
+        val rq = Req(info, d)
+        // 28.11.2026: уборка в NonCancellable, иначе после пересоздания экрана окно оставалось «призраком» (как «Установить через…»)
+        return try { withContext(Dispatchers.Main) { req = rq }; d.await() } finally { d.complete(false); withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main) { if (req === rq) req = null } }
     }
+
+    /** Ответ из окна сведений: окно убирается сразу, даже если ожидающего уже нет. */
+    fun answer(r: Req, v: Boolean) { r.done.complete(v); if (req === r) req = null }
 }
 
 private fun drawableBitmap(d: Drawable): android.graphics.Bitmap {
@@ -124,7 +128,7 @@ fun InstallInfoHost() {
     val go = remember(r) { FocusRequester() }
     LaunchedEffect(r) { kotlinx.coroutines.delay(150); runCatching { go.requestFocus() } }
     val sc = rememberScrollState()
-    HDialog(onDismissRequest = { r.done.complete(false) }) {
+    HDialog(onDismissRequest = { InstallInfo.answer(r, false) }) {
         Column(
             Modifier.clip(RoundedCornerShape(20.dp)).background(t.tile).border(1.dp, t.border, RoundedCornerShape(20.dp)).verticalScroll(sc).padding(20.dp).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -152,8 +156,8 @@ fun InstallInfoHost() {
             if (i.note.isNotEmpty()) Text(i.note, color = androidx.compose.ui.graphics.Color(0xFFF59E0B), fontSize = 13.sp)
             if (i.downgrade) Text(stringResource(R.string.inst_downgrade), color = androidx.compose.ui.graphics.Color(0xFFF59E0B), fontSize = 14.sp)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ActionRow(HIcons.download, stringResource(R.string.inst_go), "", Modifier.focusRequester(go)) { r.done.complete(true) }
-                Chip(stringResource(R.string.cancel), false) { r.done.complete(false) }
+                ActionRow(HIcons.download, stringResource(R.string.inst_go), "", Modifier.focusRequester(go)) { InstallInfo.answer(r, true) }
+                Chip(stringResource(R.string.cancel), false) { InstallInfo.answer(r, false) }
             }
         }
     }

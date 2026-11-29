@@ -261,11 +261,29 @@ fun hintSp(v: Int): androidx.compose.ui.unit.TextUnit {
 }
 
 /**
+ * 28.11.2026 (Евгений, Android 6; повторено на эмуляторе). Android 8.1 и старше при управлении пультом сами дают фокус первой кнопке нового окна ещё
+ * до того, как Compose расставил элементы: прокрутка «показать кнопку» бросает «Expected BringIntoViewRequester…», CrashGuard пересоздаёт экран,
+ * и окно установки пропадает. На эти системы фокус не пускается в окно первые два кадра, потом отдаётся окну как обычно. Вызывать первым в окне.
+ */
+@Composable
+fun NoEarlyFocus() {
+    if (android.os.Build.VERSION.SDK_INT >= 28) return
+    val view = androidx.compose.ui.platform.LocalView.current
+    val gate = remember(view) { (view.parent as? android.view.ViewGroup)?.also { it.descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS } }
+    androidx.compose.runtime.LaunchedEffect(view) {
+        androidx.compose.runtime.withFrameNanos { }
+        androidx.compose.runtime.withFrameNanos { }
+        gate?.descendantFocusability = android.view.ViewGroup.FOCUS_AFTER_DESCENDANTS
+        if (!view.isInTouchMode && !view.hasFocus()) runCatching { view.requestFocus() }
+    }
+}
+
+/**
  * Окно, содержимое которого тоже уменьшается на телефоне: окна Compose берут плотность экрана заново, поэтому HalfUi снаружи до них не доходит.
  */
 @Composable
 fun HDialog(onDismissRequest: () -> Unit, properties: androidx.compose.ui.window.DialogProperties = androidx.compose.ui.window.DialogProperties(), content: @Composable () -> Unit) {
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismissRequest, properties = properties) { DialogBars(); MouseDragInDialog();CompositionLocalProvider(LocalChipReg provides null) { UiScale.ExtraScale { HalfUi { TvBoost { MotionPop { content() } } } } } }
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismissRequest, properties = properties) { NoEarlyFocus(); DialogBars(); MouseDragInDialog();CompositionLocalProvider(LocalChipReg provides null) { UiScale.ExtraScale { HalfUi { TvBoost { MotionPop { content() } } } } } }
 }
 
 /**

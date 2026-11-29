@@ -117,15 +117,27 @@ object InstallerPick {
     /** Окно выбора: null — отказ. Пара: id и «запомнить». */
     private suspend fun ask(name: String, opts: List<Opt>): Pair<String, Boolean>? = lock.withLock {
         val d = CompletableDeferred<Pair<String, Boolean>?>()
-        withContext(Dispatchers.Main) { req = Req(name, opts, d) }
-        android.util.Log.i("TVApps", "установщик: окно выбора показано для " + name)
+        val rq = Req(name, opts, d)
         // 24.11.2026 (Евгений, Android 6: «снова ставится не хочет, не выходит по Назад и Домой»): окно выбора, потерянное при пересоздании окна «Дома»,
         // раньше висело вечно и держало замок: все следующие установки молча ждали его. Теперь отказ через 3 минуты, а «Назад» и «Домой» отменяют выбор сразу.
-        try { kotlinx.coroutines.withTimeoutOrNull(180_000L) { d.await() } } finally { d.complete(null); withContext(Dispatchers.Main) { req = null }; android.util.Log.i("TVApps", "установщик: окно выбора закрыто") }
+        // 28.11.2026 (повторено на Android 6): если ожидающего отменили (экран пересоздан), обычный withContext в finally не выполнялся, и окно оставалось
+        // «призраком» с мёртвыми кнопками. Уборка идёт в NonCancellable.
+        try {
+            withContext(Dispatchers.Main) { req = rq }
+            android.util.Log.i("TVApps", "установщик: окно выбора показано для " + name)
+            kotlinx.coroutines.withTimeoutOrNull(180_000L) { d.await() }
+        } finally {
+            d.complete(null)
+            withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main) { if (req === rq) req = null }
+            android.util.Log.i("TVApps", "установщик: окно выбора закрыто")
+        }
     }
 
+    /** Ответ из окна выбора: окно убирается сразу, даже если ожидающего уже нет. */
+    fun answer(r: Req, v: Pair<String, Boolean>?) { r.done.complete(v); if (req === r) req = null }
+
     /** Отменяет открытое окно «Установить через…» (клавиши «Назад», «Домой»). */
-    fun cancelPending(): Boolean { val r = req ?: return false; r.done.complete(null); return true }
+    fun cancelPending(): Boolean { val r = req ?: return false; answer(r, null); return true }
 
     /** Какой установщик взять: окно (если включено «Спрашивать»), иначе запомненный, а если он недоступен, ADB при наличии, иначе системный. null — отказ. */
     suspend fun choose(ctx: Context, name: String, count: Int, sample: File?): String? {
@@ -223,14 +235,15 @@ object InstallerPick {
 fun InstallerPickHost() {
     val r = InstallerPick.req ?: return
     val t = LocalTh.current
-    var remember by remember(r) { mutableStateOf(true) }
+    // 28.11.2026: выключено по умолчанию. Включённое одним нажатием на способ молча отключало вопрос «чем устанавливать».
+    var remember by remember(r) { mutableStateOf(false) }
     val first = remember(r) { FocusRequester() }
     LaunchedEffect(r) { kotlinx.coroutines.delay(150); runCatching { first.requestFocus() } }
     val sc = rememberScrollState()
     val firstEnabled = r.opts.indexOfFirst { it.enabled }
-    HDialog(onDismissRequest = { r.done.complete(null) }) {
+    HDialog(onDismissRequest = { InstallerPick.answer(r, null) }) {
         Column(
-            Modifier.heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.9f).dp)
+            Modifier.heightIn(max = with(androidx.compose.ui.platform.LocalDensity.current) { (androidx.compose.ui.platform.LocalContext.current.resources.displayMetrics.heightPixels * 0.9f).toDp() })
                 .clip(RoundedCornerShape(20.dp)).background(t.tile).border(1.dp, t.border, RoundedCornerShape(20.dp)).verticalScroll(sc).padding(20.dp).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -244,7 +257,7 @@ fun InstallerPickHost() {
                         Text(stringResource(R.string.inst_others), color = t.sub, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
                     }
                     if (o.enabled) {
-                        ActionRow(HIcons.download, o.label, "", if (i == firstEnabled) Modifier.focusRequester(first) else Modifier) { r.done.complete(o.id to remember) }
+                        ActionRow(HIcons.download, o.label, "", if (i == firstEnabled) Modifier.focusRequester(first) else Modifier) { InstallerPick.answer(r, o.id to remember) }
                     } else {
                         // недоступный вариант: серая строка с причиной, без нажатия
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(t.tile).border(1.dp, t.border, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 8.dp)) {
@@ -256,7 +269,7 @@ fun InstallerPickHost() {
             }
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Chip(stringResource(R.string.inst_remember) + ": " + stringResource(if (remember) R.string.on else R.string.off), remember) { remember = !remember }
-                Chip(stringResource(R.string.cancel), false) { r.done.complete(null) }
+                Chip(stringResource(R.string.cancel), false) { InstallerPick.answer(r, null) }
             }
         }
     }
