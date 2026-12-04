@@ -728,8 +728,7 @@ private fun HdEmpty(e: HdEnv) {
                 Opt(stringResource(R.string.home_add_row)) { setDlg(Dlg.AddRow(HomeStore.layout.rows.lastOrNull()?.id)) },
                 Opt(stringResource(R.string.d_program_settings)) { openAppSettings() },
                 Opt(stringResource(R.string.d_screen)) { setDlg(Dlg.Screen) },
-                Opt(stringResource(R.string.ord_menu)) { setDlg(Dlg.Order) },
-                Opt(stringResource(R.string.top_items)) { setDlg(Dlg.Top) },
+                Opt(stringResource(R.string.top_hub)) { setDlg(Dlg.Top) },
                 Opt(stringResource(R.string.bg_title)) { setDlg(Dlg.Bg) },
                 Opt(stringResource(R.string.wifi_title) + "…") { close(); WifiReceive.open = true },
             )
@@ -779,7 +778,7 @@ private fun HdStatus(dlg: Dlg.Status, e: HdEnv) {
             val s = HomeStore.layout.top.status.firstOrNull { it.id == dlg.id }
             if (s == null) { close(); return }
             val opts = buildList {
-                add(Opt(stringResource(R.string.ord_menu)) { setDlg(Dlg.Order) })      // 26.11.2026: настройки верхней строки прямо с долгого нажатия на её элемент
+                add(Opt(stringResource(R.string.top_hub)) { setDlg(Dlg.Top) })      // 26.11.2026: настройки верхней строки прямо с долгого нажатия на её элемент (25.0: одно окно)
                 add(Opt(stringResource(R.string.d_program_settings)) { openAppSettings() })      // настройки программы
                 add(Opt(stringResource(R.string.d_screen)) { setDlg(Dlg.Screen) })      // настройки «Дома»
                 add(Opt(stringResource(R.string.d_move)) { close(); startMoveStatus(s.id) })
@@ -795,58 +794,94 @@ private fun HdStatus(dlg: Dlg.Status, e: HdEnv) {
                 if (s.id == "date") add(Opt(stringResource(R.string.date_year), onOff(dateYear(s.opt), on, off), onClick = { HomeStore.updateStatus(s.id) { it.copy(opt = (it.opt and 24.inv()) or (if (dateYear(it.opt)) 16 else 8)) } }))
                 add(Opt(stringResource(R.string.st_open)) { close(); if (s.id == "bt") openBluetoothSettings(ctx) else statusClick(ctx, s.id) })
                 add(Opt(stringResource(R.string.st_hide)) { HomeStore.updateStatus(s.id) { it.copy(visible = false) }; close() })
-                add(Opt(stringResource(R.string.st_top)) { setDlg(Dlg.Top) })
             }
             ListDialog(statusName(s.id), opts, close, footer = updatesFooter)
 }
 
+/**
+ * 25.0: верхняя строка в одном окне, по группам: Поиск, Кнопки, Погода и значки, Вид строки, Расположение, Дополнительно.
+ * Поиск: один переключатель «Показывать поиск» (выключает поле, значок и кнопку «Голос» разом) и «Как показывать» (серый, пока поиск выключен).
+ */
 @Composable
 private fun HdTop(e: HdEnv) {
-    val ctx = e.ctx; val scope = e.scope; val apps = e.apps; val setDlg = e.setDlg; val close = e.close; val updatesFooter = e.updatesFooter
-    val openAppSettings = e.openAppSettings; val on = e.on; val off = e.off; val startMove = e.startMove; val startMoveStatus = e.startMoveStatus
-    val pickImage = e.pickImage; val refreshWeather = e.refreshWeather; val addAppWidget = e.addAppWidget; val disableHome = e.disableHome
-    val openUpdates = e.openUpdates; val configureWidget = e.configureWidget
-    var lookAll by e.lookAllS
-    var wgAll by e.wgAllS
-            val top = HomeStore.layout.top
-            // подпись «Вкл/Выкл» кнопки «Док-панель» читается из настроек: окно подписано на счётчик изменений, иначе после нажатия оставалось прежнее значение
-            @Suppress("UNUSED_VARIABLE") val dockRev = HomeDock.rev.intValue
-            val opts = buildList {
-                add(Opt(stringResource(R.string.d_program_settings)) { openAppSettings() })      // настройки программы — первой строкой
-                add(Opt(stringResource(R.string.d_screen)) { setDlg(Dlg.Screen) })      // настройки «Дома» — второй
-                add(Opt(stringResource(R.string.ord_menu)) { setDlg(Dlg.Order) })
-                add(Opt(stringResource(R.string.top_big), onOff(top.big, on, off), onClick = { HomeStore.updateTop { it.copy(big = !it.big) } }))
-                add(Opt(stringResource(R.string.top_recent), onOff(top.recent, on, off), onClick = { HomeStore.updateTop { it.copy(recent = !it.recent) } }))
-                add(Opt(stringResource(R.string.dock_btn), onOff(HomeDock.btn(ctx), on, off), onClick = { HomeDock.setBtn(ctx, !HomeDock.btn(ctx)) }))
-                add(Opt(stringResource(R.string.dock_settings)) { close(); HomeDock.openSettings(ctx) })
-                add(Opt(stringResource(R.string.top_clean), onOff(top.clean, on, off), onClick = { HomeStore.updateTop { it.copy(clean = !it.clean) } }))
-                if (top.clean) add(Opt(stringResource(R.string.top_clean_plate), onOff(top.cleanPlate, on, off), onClick = { HomeStore.updateTop { it.copy(cleanPlate = !it.cleanPlate) } }))
-                add(Opt(stringResource(R.string.top_hdmi), onOff(top.hdmi, on, off), onClick = { HomeStore.updateTop { it.copy(hdmi = !it.hdmi) } }))
-                add(Opt(stringResource(R.string.top_search), onOff(top.search, on, off), onClick = { HomeStore.updateTop { it.copy(search = !it.search) } }))
-                if (top.search) add(Opt(stringResource(R.string.top_search_icon), onOff(top.searchIcon, on, off), onClick = { HomeStore.updateTop { it.copy(searchIcon = !it.searchIcon) } }))
-                add(Opt(stringResource(R.string.top_wx), onOff(top.weather, on, off), onClick = { HomeStore.updateTop { it.copy(weather = !it.weather) } }))
-                add(Opt(stringResource(R.string.top_voice_btn), onOff(top.voice, on, off), onClick = { HomeStore.updateTop { it.copy(voice = !it.voice) } }))
-                add(Opt(stringResource(R.string.voice_engine), Voice.label(ctx).take(26), onClick = { Voice.picking.value = true; close() }))
-                add(Opt(stringResource(R.string.voice_bind_key), Voice.keyName(Voice.customCode(ctx)).ifEmpty { stringResource(R.string.voice_key_default) }, onClick = { Voice.capturing.value = true; close() }))
-                // оформление верхней строки (по умолчанию как прежде; выбор применяется сразу): контур значков состояния, фон и скругление кнопок
-                add(Opt(stringResource(R.string.top_outline), stringResource(when (Cfg.statusOutline) { "dark" -> R.string.top_o_dark; "white" -> R.string.top_o_white; "none" -> R.string.top_o_none; else -> R.string.top_o_auto }),
-                    onClick = { Cfg.changeStatusOutline(when (Cfg.statusOutline) { "auto" -> "dark"; "dark" -> "white"; "white" -> "none"; else -> "auto" }) }))
-                // цвет значков строки: Авто, белый, чёрный (любой цвет: Настройки, Дом, Вид «Дома», полоска)
-                add(Opt(stringResource(R.string.top_icol), stringResource(when { Cfg.statusIconPos < 0f -> R.string.top_o_auto; Cfg.statusIconPos >= 0.999f -> R.string.top_o_white; Cfg.statusIconPos <= 0.001f -> R.string.top_ic_black; else -> R.string.top_ic_custom }),
-                    onClick = { Cfg.changeStatusIconPos(when { Cfg.statusIconPos < 0f -> 1f; Cfg.statusIconPos >= 0.999f -> 0f; else -> -1f }) }))
-                add(Opt(stringResource(R.string.top_fill), stringResource(when (Cfg.barFill) { "glass" -> R.string.top_f_glass; "none" -> R.string.top_f_none; else -> R.string.top_f_solid }),
-                    onClick = { Cfg.changeBarFill(when (Cfg.barFill) { "solid" -> "glass"; "glass" -> "none"; else -> "solid" }) }))
-                add(Opt(stringResource(R.string.top_shape), stringResource(when (Cfg.barShape) { "round" -> R.string.top_s_round; "square" -> R.string.top_s_square; else -> R.string.top_s_normal }),
-                    onClick = { Cfg.changeBarShape(when (Cfg.barShape) { "normal" -> "round"; "round" -> "square"; else -> "normal" }) }))
-                add(Opt(stringResource(R.string.sel_glow), stringResource(when (Cfg.selGlow) { "weak" -> R.string.glow_weak; "strong" -> R.string.glow_strong; else -> R.string.glow_none }),
-                    onClick = { Cfg.changeSelGlow(when (Cfg.selGlow) { "none" -> "weak"; "weak" -> "strong"; else -> "none" }) }))
-                top.status.forEach { s ->
-                    add(Opt(statusName(s.id), onOff(s.visible, stringResource(R.string.top_shown), stringResource(R.string.top_hidden)), onClick = { HomeStore.updateStatus(s.id) { it.copy(visible = !it.visible) } }))
-                }
-                add(Opt(stringResource(R.string.bg_title)) { setDlg(Dlg.Bg) })
-            }
-            ListDialog(stringResource(R.string.top_title), opts, close, footer = updatesFooter)
+    val ctx = e.ctx; val setDlg = e.setDlg; val close = e.close; val updatesFooter = e.updatesFooter
+    val openAppSettings = e.openAppSettings; val on = e.on; val off = e.off
+    val top = HomeStore.layout.top
+    // подпись «Вкл/Выкл» кнопки «Док-панель» читается из настроек: окно подписано на счётчик изменений, иначе после нажатия оставалось прежнее значение
+    @Suppress("UNUSED_VARIABLE") val dockRev = HomeDock.rev.intValue
+    val searchOn = top.searchMode != SearchMode.OFF
+    val kindNames = listOf(R.string.tk_field, R.string.tk_icon, R.string.tk_mic).map { stringResource(it) }
+    val styleNames = listOf(R.string.top_style_0, R.string.top_style_1).map { stringResource(it) }
+    val icNames = listOf(R.string.ic_c_auto, R.string.ic_c_white, R.string.ic_c_black, R.string.ic_c_red, R.string.ic_c_yellow, R.string.ic_c_green, R.string.ic_c_cyan, R.string.ic_c_blue, R.string.ic_c_pink).map { stringResource(it) }
+    val icPresets = listOf(-1f, 1f, 0f, 0.06f, 0.22f, 0.38f, 0.54f, 0.70f, 0.86f)
+    val icPos = Cfg.statusIconPos
+    val icIdx = icPresets.indexOfFirst { kotlin.math.abs(it - icPos) < 0.02f }
+    // главный выключатель: вся верхняя строка (раньше он жил отдельно, в «Настройках экрана»: «Верхняя полоска»)
+    var barRev by remember { mutableStateOf(0) }
+    val barOn = (barRev * 0).let { TopMode.visible(ctx) }
+    val master = Opt(stringResource(R.string.top_show_bar), onOff(barOn, on, off), onClick = { TopMode.set(ctx, if (TopMode.visible(ctx)) 2 else 1); barRev++ })
+    val body = buildList {
+        // --- поиск
+        add(Opt(stringResource(R.string.top_h_search), header = true))
+        add(Opt(stringResource(R.string.top_search_show), onOff(searchOn, on, off), onClick = { HomeStore.updateTop { it.toggledSearch() } }))
+        add(Opt(stringResource(R.string.top_search_kind), enabled = searchOn,
+            choices = ChoiceSpec(kindNames, (if (searchOn) top.searchMode else top.searchLast) - 1) { i -> HomeStore.updateTop { it.withSearchMode(i + 1) } }))
+        // --- кнопки
+        add(Opt(stringResource(R.string.top_h_buttons), header = true))
+        add(Opt(stringResource(R.string.top_menu), onOff(top.menu, on, off), onClick = { HomeStore.updateTop { it.copy(menu = !it.menu) } }))
+        add(Opt(stringResource(R.string.top_recent), onOff(top.recent, on, off), onClick = { HomeStore.updateTop { it.copy(recent = !it.recent) } }))
+        add(Opt(stringResource(R.string.dock_btn), onOff(HomeDock.btn(ctx), on, off), onClick = { HomeDock.setBtn(ctx, !HomeDock.btn(ctx)) }))
+        add(Opt(stringResource(R.string.top_clean), onOff(top.clean, on, off), onClick = { HomeStore.updateTop { it.copy(clean = !it.clean) } }))
+        add(Opt(stringResource(R.string.top_clean_plate), onOff(top.cleanPlate, on, off), enabled = top.clean, onClick = { HomeStore.updateTop { it.copy(cleanPlate = !it.cleanPlate) } }))
+        add(Opt(stringResource(R.string.top_hdmi), onOff(top.hdmi, on, off), onClick = { HomeStore.updateTop { it.copy(hdmi = !it.hdmi) } }))
+        // --- погода, часы и значки справа
+        add(Opt(stringResource(R.string.top_h_info), header = true))
+        add(Opt(stringResource(R.string.top_wx), onOff(top.weather, on, off), onClick = { HomeStore.updateTop { it.copy(weather = !it.weather) } }))
+        top.status.forEach { s ->
+            add(Opt(statusName(s.id), onOff(s.visible, stringResource(R.string.top_shown), stringResource(R.string.top_hidden)), onClick = { HomeStore.updateStatus(s.id) { it.copy(visible = !it.visible) } }))
+        }
+        // --- вид строки
+        add(Opt(stringResource(R.string.top_h_look), header = true))
+        add(Opt(stringResource(R.string.top_big), onOff(top.big, on, off), onClick = { HomeStore.updateTop { it.copy(big = !it.big) } }))
+        add(Opt(stringResource(R.string.ord_size), top.scale.toString() + "%", onClick = { HomeStore.updateTop { it.copy(scale = TopOrder.nextScale(it.scale)) } }))
+        add(Opt(stringResource(R.string.top_style), styleNames[if (top.style >= 1) 1 else 0], onClick = { HomeStore.updateTop { it.copy(style = if (it.style >= 1) 0 else 1) } }))
+        // 26.11.2026 (владелица): «прозрачность»: 0% непрозрачная, 100% совсем прозрачная; хранится по-прежнему непрозрачность (plateAlpha)
+        add(Opt(stringResource(R.string.plate_alpha), (100 - top.plateAlpha).toString() + "%",
+            { HomeStore.updateTop { it.copy(plateAlpha = (it.plateAlpha + 5).coerceAtMost(100)) } }, { HomeStore.updateTop { it.copy(plateAlpha = (it.plateAlpha - 5).coerceAtLeast(0)) } },
+            onClick = { HomeStore.updateTop { it.copy(plateAlpha = if (it.plateAlpha <= 0) 100 else (it.plateAlpha - 10).coerceAtLeast(0)) } }, range = 0..100, enabled = top.style >= 1))
+        add(Opt(stringResource(R.string.ord_icolor), if (icIdx >= 0) icNames[icIdx] else stringResource(R.string.ic_c_own),
+            { Cfg.changeStatusIconPos(if (icPos < 0f) 1f else (icPos - 0.02f)) }, { Cfg.changeStatusIconPos(if (icPos < 0f) 0f else (icPos + 0.02f)) },
+            onClick = { Cfg.changeStatusIconPos(icPresets[(icIdx + 1).mod(icPresets.size)]) }))
+        // оформление верхней строки (по умолчанию как прежде; выбор применяется сразу): контур значков состояния, фон и скругление кнопок
+        add(Opt(stringResource(R.string.top_outline), stringResource(when (Cfg.statusOutline) { "dark" -> R.string.top_o_dark; "white" -> R.string.top_o_white; "none" -> R.string.top_o_none; else -> R.string.top_o_auto }),
+            onClick = { Cfg.changeStatusOutline(when (Cfg.statusOutline) { "auto" -> "dark"; "dark" -> "white"; "white" -> "none"; else -> "auto" }) }))
+        add(Opt(stringResource(R.string.top_fill), stringResource(when (Cfg.barFill) { "glass" -> R.string.top_f_glass; "none" -> R.string.top_f_none; else -> R.string.top_f_solid }),
+            onClick = { Cfg.changeBarFill(when (Cfg.barFill) { "solid" -> "glass"; "glass" -> "none"; else -> "solid" }) }))
+        add(Opt(stringResource(R.string.top_shape), stringResource(when (Cfg.barShape) { "round" -> R.string.top_s_round; "square" -> R.string.top_s_square; else -> R.string.top_s_normal }),
+            onClick = { Cfg.changeBarShape(when (Cfg.barShape) { "normal" -> "round"; "round" -> "square"; else -> "normal" }) }))
+        // --- расположение
+        add(Opt(stringResource(R.string.top_h_order), header = true))
+        add(Opt(stringResource(R.string.top_order_open)) { setDlg(Dlg.Order) })
+    }
+    val more = buildList {
+        // --- дополнительно (редкое): остаётся доступным и при скрытой строке
+        add(Opt(stringResource(R.string.top_h_more), header = true))
+        add(Opt(stringResource(R.string.dock_settings)) { close(); HomeDock.openSettings(ctx) })
+        add(Opt(stringResource(R.string.voice_engine), Voice.label(ctx).take(26), onClick = { Voice.picking.value = true; close() }))
+        add(Opt(stringResource(R.string.voice_bind_key), Voice.keyName(Voice.customCode(ctx)).ifEmpty { stringResource(R.string.voice_key_default) }, onClick = { Voice.capturing.value = true; close() }))
+        add(Opt(stringResource(R.string.sel_glow), stringResource(when (Cfg.selGlow) { "weak" -> R.string.glow_weak; "strong" -> R.string.glow_strong; else -> R.string.glow_none }),
+            onClick = { Cfg.changeSelGlow(when (Cfg.selGlow) { "none" -> "weak"; "weak" -> "strong"; else -> "none" }) }))
+        add(Opt(stringResource(R.string.bg_title)) { setDlg(Dlg.Bg) })
+        add(Opt(stringResource(R.string.d_screen)) { setDlg(Dlg.Screen) })
+        add(Opt(stringResource(R.string.d_program_settings)) { openAppSettings() })      // настройки программы
+    }
+    // верхняя строка скрыта: её настройки видны серыми, чтобы было понятно, что они ждут включения строки
+    val opts = listOf(master) + body.map { if (barOn || it.header) it else it.dimmed() } + more
+    ListDialog(stringResource(R.string.top_title), opts, close, footer = updatesFooter)
 }
+
+/** 25.0: тот же пункт, но серый и ничего не меняющий. */
+private fun Opt.dimmed(): Opt = Opt(label, value, onDec, onInc, danger, icon, onRemove, removeIcon, wide, bar, choices, range, header, false, onClick)
 
 @Composable
 private fun HdAppActions(dlg: Dlg.AppActions, e: HdEnv) {
@@ -1155,9 +1190,7 @@ private fun HomeScreenDialog(setDlg: (Dlg?) -> Unit, close: () -> Unit, disableH
 
                     onClick = { SysBars.set(ctx, true, if (SysBars.hidden(ctx, true)) 1 else 2); (ctx as? android.app.Activity)?.let { SysBars.apply(it) }; rev++ }),
 
-                Opt(stringResource(R.string.ord_menu)) { setDlg(Dlg.Order) },
-
-                Opt(stringResource(R.string.top_items)) { setDlg(Dlg.Top) },
+                Opt(stringResource(R.string.top_hub)) { setDlg(Dlg.Top) },
 
                 // раздел «Виджет часов и погоды»: настройки вида первого виджета часов или погоды на «Доме» (у каждого виджета свои, они же в меню виджета)
 
@@ -1208,28 +1241,13 @@ private fun HdOrder(e: HdEnv) {
     val top = HomeStore.layout.top
     val order = TopOrder.normalize(top)
     val opts = buildList {
-        val styleNames = listOf(R.string.top_style_0, R.string.top_style_1).map { stringResource(it) }
-        add(Opt(stringResource(R.string.top_style), styleNames[if (top.style >= 1) 1 else 0], onClick = { HomeStore.updateTop { it.copy(style = if (it.style >= 1) 0 else 1) } }))
-        // 26.11.2026 (владелица): «прозрачность»: 0% непрозрачная, 100% совсем прозрачная; хранится по-прежнему непрозрачность (plateAlpha)
-        if (top.style >= 1) add(Opt(stringResource(R.string.plate_alpha), (100 - top.plateAlpha).toString() + "%",
-            { HomeStore.updateTop { it.copy(plateAlpha = (it.plateAlpha + 5).coerceAtMost(100)) } }, { HomeStore.updateTop { it.copy(plateAlpha = (it.plateAlpha - 5).coerceAtLeast(0)) } },
-            onClick = { HomeStore.updateTop { it.copy(plateAlpha = if (it.plateAlpha <= 0) 100 else (it.plateAlpha - 10).coerceAtLeast(0)) } }, range = 0..100))
-        // цвет значков и кнопок верхней строки (тот же, что «Цвет значков строки состояния» в настройках программы): быстрый выбор из строки
-        val icPos = Cfg.statusIconPos
-        val icNames = listOf(R.string.ic_c_auto, R.string.ic_c_white, R.string.ic_c_black, R.string.ic_c_red, R.string.ic_c_yellow, R.string.ic_c_green, R.string.ic_c_cyan, R.string.ic_c_blue, R.string.ic_c_pink).map { stringResource(it) }
-        val icPresets = listOf(-1f, 1f, 0f, 0.06f, 0.22f, 0.38f, 0.54f, 0.70f, 0.86f)
-        val icIdx = icPresets.indexOfFirst { kotlin.math.abs(it - icPos) < 0.02f }
-        add(Opt(stringResource(R.string.ord_icolor), if (icIdx >= 0) icNames[icIdx] else stringResource(R.string.ic_c_own),
-            { Cfg.changeStatusIconPos(if (icPos < 0f) 1f else (icPos - 0.02f)) }, { Cfg.changeStatusIconPos(if (icPos < 0f) 0f else (icPos + 0.02f)) },
-            onClick = { Cfg.changeStatusIconPos(icPresets[(icIdx + 1).mod(icPresets.size)]) }))
-        add(Opt(stringResource(R.string.ord_size), top.scale.toString() + "%", onClick = { HomeStore.updateTop { it.copy(scale = TopOrder.nextScale(it.scale)) } }))
         for (id in order) add(Opt(topItemLabel(id), if (TopOrder.isGap(id)) "" else onOff(TopOrder.visible(ctx, top, id), on, off), onClick = { setDlg(Dlg.TopItem(id)) }))
         add(Opt(stringResource(R.string.cclock_name), onOff(top.status.firstOrNull { it.id == "cclock" }?.visible == true, on, off), onClick = { setDlg(Dlg.TopItem("cclock")) }))
         add(Opt(stringResource(R.string.ord_add_gap)) { HomeStore.addGap() })
         add(Opt(stringResource(R.string.ord_reset)) { HomeStore.updateTop { it.copy(order = emptyList(), scale = 100) } })
-        add(Opt(stringResource(R.string.top_items)) { setDlg(Dlg.Top) })
+        add(Opt(stringResource(R.string.top_hub_back)) { setDlg(Dlg.Top) })
     }
-    ListDialog(stringResource(R.string.ord_menu), opts, close, footer = updatesFooter)
+    ListDialog(stringResource(R.string.top_order_title), opts, { setDlg(Dlg.Top) }, footer = updatesFooter)
 }
 
 @Composable
@@ -1240,7 +1258,7 @@ private fun HdTopItem(dlg: Dlg.TopItem, e: HdEnv) {
     if (id != "cclock" && id !in TopOrder.normalize(top)) { setDlg(Dlg.Order); return }
     val st = top.status.firstOrNull { it.id == id }
     val opts = buildList {
-        add(Opt(stringResource(R.string.ord_menu)) { setDlg(Dlg.Order) })      // 26.11.2026: общие настройки верхней строки
+        add(Opt(stringResource(R.string.top_hub)) { setDlg(Dlg.Top) })      // 26.11.2026: общие настройки верхней строки (25.0: одно окно вместо двух)
         if (!TopOrder.isGap(id)) add(Opt(stringResource(R.string.d_move)) { e.close(); e.startMoveStatus(id) })
         if (id != "cclock") {
             add(Opt(stringResource(R.string.ord_left)) { HomeStore.moveItem(id, -1) })
@@ -1250,7 +1268,8 @@ private fun HdTopItem(dlg: Dlg.TopItem, e: HdEnv) {
         }
         if (TopOrder.isGap(id)) add(Opt(stringResource(R.string.ord_remove)) { HomeStore.removeGap(id); setDlg(Dlg.Order) })
         else add(Opt(stringResource(R.string.ord_show), onOff(TopOrder.visible(ctx, top, id), on, off), onClick = { TopOrder.toggle(ctx, id) }))
-        if (id == "search") add(Opt(stringResource(R.string.top_search_icon), onOff(top.searchIcon, on, off), onClick = { HomeStore.updateTop { it.copy(searchIcon = !it.searchIcon) } }))
+        if (id == "search") add(Opt(stringResource(R.string.top_search_kind), enabled = top.searchMode != SearchMode.OFF,
+            choices = ChoiceSpec(listOf(R.string.tk_field, R.string.tk_icon, R.string.tk_mic).map { stringResource(it) }, (if (top.searchMode != SearchMode.OFF) top.searchMode else top.searchLast) - 1) { i -> HomeStore.updateTop { it.withSearchMode(i + 1) } }))
         if (id == "clean") add(Opt(stringResource(R.string.top_clean_plate), onOff(top.cleanPlate, on, off), onClick = { HomeStore.updateTop { it.copy(cleanPlate = !it.cleanPlate) } }))
         if ((id == "time" || id == "cclock") && st != null) {
             add(Opt(stringResource(R.string.wg_time_fmt), if ((st.opt and 1) != 0) "12 h" else "24 h", onClick = { HomeStore.updateStatus(id) { it.copy(opt = it.opt xor 1) } }))

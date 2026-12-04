@@ -525,7 +525,7 @@ private fun HomeScreen(tick: Int, again: Int) {
                                 }
                                 }
                             },
-                            onTopLong = { dlg = Dlg.Order },
+                            onTopLong = { dlg = Dlg.Top },      // 25.0: долгое нажатие на пустое место строки открывает одно общее окно верхней строки
                             onStatusLong = { if (it == "bt") openBluetoothSettings(ctx) else if (it in TopOrder.BUTTONS) dlg = Dlg.TopItem(it) else dlg = Dlg.Status(it) },
                             onStatusMoveKey = { id, k ->
                                 when (k) {
@@ -588,6 +588,8 @@ private fun HomeScreen(tick: Int, again: Int) {
             if (topOnScreen && TopUi.recents.value) RecentsDialog(apps, openApp) { TopUi.recents.value = false }
             if (topOnScreen && TopUi.notifs.value) NotificationsDialog { TopUi.notifs.value = false }
             if (topOnScreen && TopUi.hdmi.value) HdmiDialog { TopUi.hdmi.value = false }
+            // 25.0: из «Настроек программы» (Главный экран, Верхняя строка) сразу открывается окно верхней строки
+            LaunchedEffect(TopUi.openTop.value) { if (TopUi.openTop.value) { TopUi.openTop.value = false; dlg = Dlg.Top } }
             LaunchedEffect(TopUi.emptyMenu.value) { if (TopUi.emptyMenu.value) { TopUi.emptyMenu.value = false; if (dlg == null) dlg = Dlg.Empty } }
             ownTilePick?.let { tid ->
                 FilePickDialog("image", onPick = { uri ->

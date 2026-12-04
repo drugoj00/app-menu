@@ -48,6 +48,7 @@ object TopUi {
     val notifs = mutableStateOf(false)
     val hdmi = mutableStateOf(false)
     val emptyMenu = mutableStateOf(false)
+    val openTop = mutableStateOf(false)      // 25.0: открыть на «Доме» окно «Верхняя строка»
     val tick = androidx.compose.runtime.mutableIntStateOf(0)
 }
 

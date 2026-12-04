@@ -1012,8 +1012,15 @@ fun SettingsScreen(apps: List<Entry>, onBack: () -> Unit, onFullscreenChanged: (
                         SectionHint(stringResource(R.string.backup_hint))
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             ActionRow(HIcons.folder, stringResource(R.string.backup_here), stringResource(R.string.backup_here_h)) {
+                                // 25.0: копия с датой и временем в имени, в папку программы и в «Загрузки»; обычная автокопия при этом тоже обновляется
                                 Backup.autoSave(ctx)
-                                Toast.makeText(ctx, ctx.getString(R.string.backup_here_done, Backup.autoFile(ctx)?.absolutePath.orEmpty()), Toast.LENGTH_LONG).show()
+                                val (file, inDownloads) = Backup.saveStamped(ctx)
+                                val msg = when {
+                                    file == null -> ctx.getString(R.string.failed)
+                                    inDownloads -> ctx.getString(R.string.backup_here_done2, file.name)
+                                    else -> ctx.getString(R.string.backup_here_done, file.absolutePath)
+                                }
+                                Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
                             }
                             ActionRow(HIcons.recent, stringResource(R.string.backup_restore_here), stringResource(R.string.backup_restore_here_h)) { bkpPick = "app" }
                         }
@@ -1215,7 +1222,17 @@ fun SettingsScreen(apps: List<Entry>, onBack: () -> Unit, onFullscreenChanged: (
                     if ("hm_a" in openBlk || query.isNotBlank()) {
                     if (rvl.next(1)) { SwitchRow(stringResource(R.string.home_start_title), Cfg.startHome, listOf(stringResource(R.string.home_start_hint))) { Cfg.changeStartHome(it) } }
                     if (rvl.next(1)) { SwitchRow(stringResource(R.string.home_auto_add_title), Cfg.homeAutoAdd, listOf(stringResource(R.string.home_auto_add_hint))) { Cfg.changeHomeAutoAdd(it) } }
-                    // оформление верхней строки и выделения на «Доме» (по умолчанию вид прежний; выбор применяется сразу; пояснения свёрнуты под названием)
+                    if (rvl.next(3)) { Section(stringResource(R.string.sel_glow)) {
+                        SectionHint(stringResource(R.string.sel_glow_hint))
+                        GlowPreview()
+                        Options(listOf("none" to stringResource(R.string.glow_none), "weak" to stringResource(R.string.glow_weak), "strong" to stringResource(R.string.glow_strong)), Cfg.selGlow) { Cfg.changeSelGlow(it) }
+                    } }
+                    }
+                    // 25.0: верхняя строка отдельным блоком: одно окно со всеми её настройками и оформление
+                    if (rvl.next(1)) { BlockHead("hm_top", stringResource(R.string.blk_hm_top), openBlk, query.isNotBlank()) }
+                    if ("hm_top" in openBlk || query.isNotBlank()) {
+                    if (rvl.next(2)) { ActionRow(HIcons.home, stringResource(R.string.top_hub_set), stringResource(R.string.top_hub_set_h)) { TopUi.openTop.value = true; leaveVia(ctx, -1) { ctx.startActivity(Intent(ctx, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } }
+                    // оформление верхней строки (по умолчанию вид прежний; выбор применяется сразу; пояснения свёрнуты под названием)
                     if (rvl.next(2)) { Section(stringResource(R.string.top_outline)) {
                         SectionHint(stringResource(R.string.top_outline_hint))
                         Options(listOf("auto" to stringResource(R.string.top_o_auto), "dark" to stringResource(R.string.top_o_dark), "white" to stringResource(R.string.top_o_white), "none" to stringResource(R.string.top_o_none)), Cfg.statusOutline) { Cfg.changeStatusOutline(it) }
@@ -1232,11 +1249,6 @@ fun SettingsScreen(apps: List<Entry>, onBack: () -> Unit, onFullscreenChanged: (
                     if (rvl.next(2)) { Section(stringResource(R.string.top_shape)) {
                         SectionHint(stringResource(R.string.top_shape_hint))
                         Options(listOf("normal" to stringResource(R.string.top_s_normal), "round" to stringResource(R.string.top_s_round), "square" to stringResource(R.string.top_s_square)), Cfg.barShape) { Cfg.changeBarShape(it) }
-                    } }
-                    if (rvl.next(3)) { Section(stringResource(R.string.sel_glow)) {
-                        SectionHint(stringResource(R.string.sel_glow_hint))
-                        GlowPreview()
-                        Options(listOf("none" to stringResource(R.string.glow_none), "weak" to stringResource(R.string.glow_weak), "strong" to stringResource(R.string.glow_strong)), Cfg.selGlow) { Cfg.changeSelGlow(it) }
                     } }
                     }
                     if (rvl.next(1)) { BlockHead("hm_b", stringResource(R.string.blk_hm_b), openBlk, query.isNotBlank()) }

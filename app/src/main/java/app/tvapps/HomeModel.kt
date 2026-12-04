@@ -127,7 +127,30 @@ data class HTop(
     val searchIcon: Boolean = false,         // 22.0 (Евгений): вместо поля поиска только значок
     val weather: Boolean = false,            // 22.0 (Евгений): маленькая погода в верхней строке
     val cleanPlate: Boolean = true,          // 22.0 (Евгений): подложка у «Очистки памяти»
-)
+    val searchLast: Int = 1,                 // 25.0: каким был поиск до выключения (SearchMode.FIELD/ICON/MIC): повторное включение возвращает его
+) {
+    /** 25.0: поиск одним понятным значением: нет, поле, значок, только микрофон (прежние поля search, searchIcon, voice остались, режим выводится из них). */
+    val searchMode: Int get() = if (search) (if (searchIcon) SearchMode.ICON else SearchMode.FIELD) else if (voice) SearchMode.MIC else SearchMode.OFF
+
+    /** Ставит режим поиска так, чтобы три прежних поля не спорили друг с другом. Выключение запоминает прежний режим для обратного включения. */
+    fun withSearchMode(m: Int): HTop = when (m) {
+        SearchMode.FIELD -> copy(search = true, searchIcon = false, searchLast = SearchMode.FIELD)
+        SearchMode.ICON -> copy(search = true, searchIcon = true, searchLast = SearchMode.ICON)
+        SearchMode.MIC -> copy(search = false, voice = true, searchLast = SearchMode.MIC)
+        else -> copy(search = false, voice = false, searchLast = searchMode.takeIf { it != SearchMode.OFF } ?: searchLast)
+    }
+
+    /** Переключатель «Показывать поиск»: выключает всё (поле, значок и кнопку «Голос»), включение возвращает прежний вид. */
+    fun toggledSearch(): HTop = withSearchMode(if (searchMode == SearchMode.OFF) searchLast.coerceIn(SearchMode.FIELD, SearchMode.MIC) else SearchMode.OFF)
+}
+
+/** 25.0: виды поиска в верхней строке. */
+object SearchMode {
+    const val OFF = 0
+    const val FIELD = 1
+    const val ICON = 2
+    const val MIC = 3
+}
 
 /** Фон экрана: none (по теме), color, gradient (живой градиент), image, video, anim (GIF/WebP). */
 data class HBg(
@@ -180,7 +203,7 @@ private fun JSONObject.toRow(): HRow {
 
 private fun HLayout.toJson() = JSONObject()
     .put("v", 1).put("rg", rowGap)
-    .put("voice", top.voice).put("big", top.big).put("search", top.search).put("menu", top.menu).put("recent", top.recent).put("hdmi", top.hdmi).put("clean", top.clean).put("ord", JSONArray(top.order)).put("sc", top.scale).put("sty", top.style).put("pa", top.plateAlpha).put("si", top.searchIcon).put("wxb", top.weather).put("cp", top.cleanPlate)
+    .put("voice", top.voice).put("big", top.big).put("search", top.search).put("menu", top.menu).put("recent", top.recent).put("hdmi", top.hdmi).put("clean", top.clean).put("ord", JSONArray(top.order)).put("sc", top.scale).put("sty", top.style).put("pa", top.plateAlpha).put("si", top.searchIcon).put("wxb", top.weather).put("cp", top.cleanPlate).put("sl", top.searchLast)
     .put("bg", JSONObject().put("t", bg.type).put("c", bg.color).put("f", bg.fit).put("d", bg.dim).put("b", bg.blur).put("x3", bg.d3).put("fl", bg.fly).put("fo", bg.flyOn))
     .put("st", JSONArray(top.status.map { JSONObject().put("id", it.id).put("v", it.visible).put("o", it.opt) }))
     .put("rows", JSONArray(rows.map { it.toJson() }))
@@ -203,7 +226,7 @@ private fun parseLayout(s: String): HLayout? = runCatching {
     val b = j.optJSONObject("bg")
     val bg = if (b == null) HBg() else HBg(b.optString("t", "none"), b.optLong("c", 0xFF0B0B10), b.optString("f", "crop"), b.optInt("d"), b.optInt("b"), d3 = b.optBoolean("x3"), fly = b.optInt("fl", Flyers.MONEY).coerceIn(Flyers.MONEY, Flyers.KINDS - 1), flyOn = b.optBoolean("fo"))
     HLayout(HTop(j.optBoolean("voice", true), stFull, j.optBoolean("big", true), j.optBoolean("search", true), true, j.optBoolean("recent", true), j.optBoolean("hdmi", true), j.optBoolean("clean", true),
-        order = (j.optJSONArray("ord")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList()), scale = j.optInt("sc", 100).coerceIn(50, 200), style = j.optInt("sty", 0).coerceIn(0, 2), plateAlpha = j.optInt("pa", 45).coerceIn(0, 100), searchIcon = j.optBoolean("si"), weather = j.optBoolean("wxb"), cleanPlate = j.optBoolean("cp", true)), rows, bg, j.optInt("rg", 8))
+        order = (j.optJSONArray("ord")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList()), scale = j.optInt("sc", 100).coerceIn(50, 200), style = j.optInt("sty", 0).coerceIn(0, 2), plateAlpha = j.optInt("pa", 45).coerceIn(0, 100), searchIcon = j.optBoolean("si"), weather = j.optBoolean("wxb"), cleanPlate = j.optBoolean("cp", true), searchLast = j.optInt("sl", 1).coerceIn(1, 3)), rows, bg, j.optInt("rg", 8))
 }.getOrNull()
 
 // "cclock": «Часы по центру» (20.0): отдельный элемент со своими настройками; стоит по центру экрана намертво, в порядок строки не входит; по умолчанию выключен

@@ -378,7 +378,7 @@ internal fun HomeTopBar(
     // узкий экран (телефон в портрете): поле поиска вторым рядом, чтобы часы не обрезались
     val stack = !tv && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
     val showHdmi = top.hdmi && tv
-    if (!top.menu && !top.recent && !top.hdmi && !top.clean && !top.voice && !top.search && vis.isEmpty()) return
+    if (!top.menu && !top.recent && !top.hdmi && !top.clean && !top.weather && !HomeDock.btn(ctx) && top.searchMode == SearchMode.OFF && vis.isEmpty()) return      // 25.0: учтены погода и кнопка дока, поиск одним признаком
     // состояние читаем заново по тику (каждые несколько секунд и при возвращении на экран)
     // 15.1 (плавность): значки Bluetooth, сети и накопителя обращаются к системным службам (несколько вызовов Binder на значок); раньше они опрашивались
     // каждую секунду вместе с часами. Теперь только по tick (раз в несколько секунд и при возврате на экран), а время и дата пересчитываются каждую секунду.

@@ -357,4 +357,4 @@ object Typo {
 /** Ширина окна-диалога: на телефоне почти во всю ширину экрана, но не больше [max] (при крупном интерфейсе минимальная ширина в dp иначе не помещалась); на широком экране прежняя. */
 @Composable
 fun dlgWidth(min: androidx.compose.ui.unit.Dp, max: androidx.compose.ui.unit.Dp): androidx.compose.ui.Modifier =
-    if (isNarrow()) androidx.compose.ui.Modifier.fillMaxWidth(0.94f).widthIn(max = max) else androidx.compose.ui.Modifier.widthIn(min = min, max = max)
+    if (isNarrow()) androidx.compose.ui.Modifier.widthIn(max = max).fillMaxWidth(0.94f) else androidx.compose.ui.Modifier.widthIn(min = min, max = max)

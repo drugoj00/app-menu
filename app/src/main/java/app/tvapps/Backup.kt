@@ -19,7 +19,51 @@ object Backup {
 
     /** Файл автоматической копии в папке программы; обновляется при каждом выходе из программы. */
     /** Имя файла копии: AppMenu_дата (для ручного сохранения), AppMenu_авто (одна автоматическая копия, перезаписывается). */
-    fun fileName(ctx: Context): String = "AppMenu_" + java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date()) + ".zip"
+    fun fileName(ctx: Context): String = stampedName()
+
+    /** 25.0: имя копии с датой и временем, AppMenu-backup-ГГГГММДД-ЧЧММСС.zip: копии одного дня не перезаписывают друг друга. */
+    const val NAME_PREFIX = "AppMenu-backup-"
+    private const val KEEP_STAMPED = 30
+    fun stampedName(): String = NAME_PREFIX + java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(java.util.Date()) + ".zip"
+
+    /**
+     * 25.0: копия с датой и временем в имени в папку программы и в «Загрузки». Возвращает файл в папке программы (null: не вышло)
+     * и признак, что копия легла и в «Загрузки». В папке программы хранятся последние 30 таких копий.
+     */
+    fun saveStamped(ctx: Context): Pair<File?, Boolean> {
+        val name = stampedName()
+        var inApp: File? = null
+        runCatching {
+            val dir = ctx.getExternalFilesDir("backup") ?: return@runCatching
+            dir.mkdirs()
+            val f = File(dir, name)
+            f.outputStream().use { write(ctx, it) }
+            inApp = f
+            dir.listFiles { x -> x.name.startsWith(NAME_PREFIX) && x.name.endsWith(".zip") }?.sortedByDescending { it.name }?.drop(KEEP_STAMPED)?.forEach { it.delete() }
+        }
+        val src = inApp ?: return null to false
+        val inDownloads = runCatching { copyToDownloads(ctx, src, name) }.getOrDefault(false)
+        return src to inDownloads
+    }
+
+    private fun copyToDownloads(ctx: Context, src: File, name: String): Boolean {
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            val cv = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name)
+                put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/zip")
+                put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS)
+            }
+            val uri = ctx.contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv) ?: return false
+            val out = ctx.contentResolver.openOutputStream(uri) ?: return false
+            out.use { o -> src.inputStream().use { it.copyTo(o) } }
+            return true
+        }
+        val d = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
+        d.mkdirs()
+        if (!d.canWrite()) return false
+        src.copyTo(File(d, name), true)
+        return true
+    }
 
     fun autoFile(ctx: Context): File? = ctx.getExternalFilesDir("backup")?.let { dir ->
         val f = File(dir, "AppMenu_auto.zip")
@@ -105,6 +149,8 @@ object Backup {
      */
     fun findCopies(ctx: Context, onlyApp: Boolean): List<File> {
         val out = LinkedHashMap<String, File>()
+        // 25.0: копия, лежащая и в папке программы, и в «Загрузках» (одно имя и размер), показывается один раз
+        val seen = HashSet<String>()
         fun scan(d: File?, deep: Int) {
             val items = d?.listFiles() ?: return
             for (f in items) {
@@ -112,6 +158,7 @@ object Backup {
                 if (f.isFile && f.name.endsWith(".zip", ignoreCase = true)) {
                     val n = f.name.lowercase()
                     if (!onlyApp && !(n.contains("tvapps") || n.contains("appmenu") || n.contains("menu") || n.contains("backup") || n.contains("копи"))) continue
+                    if (f.name.startsWith(NAME_PREFIX) && !seen.add(f.name + "|" + f.length())) continue
                     if (isCopy(f)) out[f.absolutePath] = f
                 } else if (f.isDirectory && deep > 0 && !f.name.startsWith(".")) scan(f, deep - 1)
             }

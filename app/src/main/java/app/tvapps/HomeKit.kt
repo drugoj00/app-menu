@@ -41,6 +41,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawBehind
@@ -350,6 +354,11 @@ class Opt(
     val choices: ChoiceSpec? = null,
     /** допустимые значения числового счётчика «‹ число ›» (правило 19): нужны окну ввода для проверки; null: без проверки */
     val range: IntRange? = null,
+    /** 25.0: заголовок группы (не выбирается пультом, просто подпись) */
+    val header: Boolean = false,
+    /** 25.0: false - пункт серый и не меняется (зависит от выключенного соседнего пункта); виден, чтобы было понятно, откуда он включается */
+    val enabled: Boolean = true,
+    /** ВАЖНО: onClick остаётся последним параметром, на него ложится завершающая лямбда Opt(...) { } */
     val onClick: (() -> Unit)? = null,
 )
 
@@ -459,8 +468,24 @@ private fun ColorBarRow(o: Opt, req: FocusRequester?) {
     }
 }
 
+/** 25.0: подпись группы в списке настроек. */
 @Composable
-internal fun OptRow(o: Opt, req: FocusRequester?) {
+private fun HeaderRow(label: String) {
+    val t = LocalTh.current
+    Text(label.uppercase(), color = t.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.fillMaxWidth().padding(start = 6.dp, top = 10.dp, bottom = 0.dp))
+}
+
+@Composable
+internal fun OptRow(o0: Opt, req: FocusRequester?) {
+    if (o0.header) { HeaderRow(o0.label); return }
+    // 25.0: серый пункт виден и стоит на месте, но ничего не меняет
+    if (!o0.enabled) {
+        val dead = Opt(o0.label, o0.value, choices = o0.choices?.let { ChoiceSpec(it.labels, it.selected) {} })
+        Box(Modifier.alpha(0.42f).focusProperties { canFocus = false }) { OptRow(dead, null) }      // серый пункт пультом не выбирается
+        return
+    }
+    val o = o0
     if (o.bar != null) { ColorBarRow(o, req); return }
     if (o.choices != null) { ChoiceRow(o, req); return }
     val t = LocalTh.current
@@ -533,12 +558,15 @@ internal fun OptRow(o: Opt, req: FocusRequester?) {
 internal fun ListDialog(title: String, opts: List<Opt>, onClose: () -> Unit, hint: String = "", onRawKey: ((android.view.KeyEvent) -> Boolean)? = null, footer: Opt? = null) {
     val t = LocalBaseTh.current ?: LocalTh.current
     val first = remember { FocusRequester() }
+    val firstIdx = opts.indexOfFirst { !it.header }      // 25.0: фокус не на заголовке группы
     LaunchedEffect(Unit) { delay(50); runCatching { first.requestFocus() } }
-    val maxH = (LocalConfiguration.current.screenHeightDp * 0.86f).dp
+    // 25.0: на узких экранах FixedFont сжимает плотность окна (0,6 и усиление в портрете), поэтому предел высоты в dp пересчитывается: раньше на широком низком экране (магнитола в ландшафте) окно было в 2 строки
     MotionDialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         MouseDragInDialog()
+        val cfg = LocalConfiguration.current
+        val maxH = (cfg.screenHeightDp * 0.86f / (if (cfg.smallestScreenWidthDp < 600) 0.6f * LocalDialogBoost.current else 1f)).dp
         FixedFont { androidx.compose.runtime.CompositionLocalProvider(LocalTh provides t) { Column(
-            dlgWidth(320.dp, 540.dp).heightIn(max = maxH)
+            Modifier.then(dlgWidth(320.dp, 540.dp)).heightIn(max = maxH)
                 .then(if (onRawKey != null) Modifier.onPreviewKeyEvent { onRawKey(it.nativeKeyEvent) } else Modifier)
                 .clip(RoundedCornerShape(20.dp)).background(t.bg).border(1.dp, t.border, RoundedCornerShape(20.dp)).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -562,7 +590,18 @@ internal fun ListDialog(title: String, opts: List<Opt>, onClose: () -> Unit, hin
                 }
             }
             BarLazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                itemsIndexed(opts) { i, o -> OptRow(o, if (i == 0) first else null) }
+                // 25.0: заголовок группы входит в тот же элемент списка, что и следующий пункт: иначе отдельный заголовок занимает единственный заранее подготовленный
+                // элемент, пункт после него не успевает появиться, и пульт перескакивает на нижнюю кнопку, а пункты ниже недоступны
+                val entries = ArrayList<Triple<Opt?, Opt, Int>>()
+                opts.forEachIndexed { i, o ->
+                    val prev = opts.getOrNull(i - 1)
+                    if (o.header) { if (i == opts.lastIndex || opts[i + 1].header) entries.add(Triple(null, o, i)) }
+                    else entries.add(Triple(if (prev != null && prev.header) prev else null, o, i))
+                }
+                itemsIndexed(entries) { _, (head, o, i) ->
+                    if (head != null) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { OptRow(head, null); OptRow(o, if (i == firstIdx) first else null) }
+                    else OptRow(o, if (i == firstIdx) first else null)
+                }
             }
             if (footer != null) OptRow(footer, null)
         } } }

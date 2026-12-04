@@ -99,7 +99,8 @@ fun BackupPickDialog(onlyApp: Boolean, onSystem: (() -> Unit)?, onClose: () -> U
                             .clickable(enabled = !busy) { restore(f) }
                             .padding(horizontal = 14.dp, vertical = 8.dp),
                     ) {
-                        Text(f.name, color = t.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        // 25.0: имя копии с датой и временем (AppMenu-backup-ГГГГММДД-ЧЧММСС) переносится на вторую строку, чтобы время было видно целиком
+                        Text(f.name, color = t.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(fmt.format(java.util.Date(f.lastModified())) + " · " + (f.length() / 1024).coerceAtLeast(1) + " KB · " + f.parent.orEmpty(), color = t.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }

@@ -37,7 +37,7 @@ internal object TopOrder {
         "clean" -> top.clean
         "hdmi" -> top.hdmi && TopMode.isTv(ctx)
         "wx" -> top.weather
-        "search" -> top.search || (top.voice && Voice.available(ctx))
+        "search" -> top.searchMode != SearchMode.OFF && (top.searchMode != SearchMode.MIC || Voice.available(ctx))      // 25.0: один признак «поиск показан»; кнопка «Голос» отдельно не остаётся
         else -> if (isGap(id)) true else top.status.firstOrNull { it.id == id }?.visible == true
     }
 
@@ -50,7 +50,7 @@ internal object TopOrder {
             "clean" -> HomeStore.updateTop { it.copy(clean = !it.clean) }
             "hdmi" -> HomeStore.updateTop { it.copy(hdmi = !it.hdmi) }
             "wx" -> HomeStore.updateTop { it.copy(weather = !it.weather) }
-            "search" -> HomeStore.updateTop { it.copy(search = !it.search) }
+            "search" -> HomeStore.updateTop { it.toggledSearch() }      // 25.0: выключает поле, значок и кнопку «Голос» разом
             else -> if (!isGap(id)) HomeStore.updateStatus(id) { it.copy(visible = !it.visible) }
         }
     }
