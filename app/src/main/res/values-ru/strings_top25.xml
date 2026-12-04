@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="top_h_search">Поиск</string>
+    <string name="top_h_buttons">Кнопки</string>
+    <string name="top_h_info">Погода, часы и значки</string>
+    <string name="top_h_look">Вид строки</string>
+    <string name="top_h_order">Расположение</string>
+    <string name="top_h_more">Дополнительно</string>
+    <string name="top_search_show">Показывать поиск</string>
+    <string name="top_search_kind">Как показывать поиск</string>
+    <string name="tk_field">Поле</string>
+    <string name="tk_icon">Значок</string>
+    <string name="tk_mic">Только микрофон</string>
+    <string name="top_order_open">Порядок и пустые места...</string>
+    <string name="top_order_title">Порядок элементов</string>
+    <string name="top_hub">Верхняя строка...</string>
+    <string name="top_hub_back">Все настройки верхней строки...</string>
+    <string name="top_hub_set">Настроить верхнюю строку</string>
+    <string name="top_hub_set_h">Поиск, кнопки, погода, часы, вид и порядок в одном окне</string>
+    <string name="blk_hm_top">Верхняя строка</string>
+    <string name="top_show_bar">Показывать верхнюю строку</string>
+</resources>

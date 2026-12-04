@@ -211,7 +211,7 @@
     <string name="backup_hint">В копии все настройки, порядок значков, скрытые приложения и свои значки. Ключ ADB не входит. Копия также сама сохраняется в папку программы при каждом выходе (по одной за день, хранятся 7 последних).</string>
     <string name="backup_save">Сохранить копию в файл...</string>
     <string name="backup_load">Восстановить из файла...</string>
-    <string name="backup_here">Сохранить копию в папку программы</string>
+    <string name="backup_here">Сохранить копию с датой и временем</string>
     <string name="backup_restore_here">Восстановить из папки программы</string>
     <string name="backup_here_done">Сохранено: %1$s</string>
     <string name="backup_saved">Копия сохранена</string>
@@ -428,7 +428,7 @@
     <string name="st_open">Открыть настройки</string>
     <string name="st_hide">Скрыть значок</string>
     <string name="st_top">Верхняя полоска...</string>
-    <string name="top_title">Верхняя полоска</string>
+    <string name="top_title">Верхняя строка</string>
     <string name="top_voice">Кнопка «Голос»</string>
     <string name="top_shown">показан</string>
     <string name="top_hidden">скрыт</string>
@@ -478,7 +478,7 @@
     <string name="voice_cap_hint">Нажатая кнопка будет открывать голосовой поиск. Стрелки и ОК использовать нельзя. «Назад» отменяет.</string>
     <string name="voice_cap_cancel">Отмена</string>
     <string name="voice_key_saved">Кнопка «%1$s» открывает голосовой поиск</string>
-    <string name="top_mode">Верхняя полоска</string>
+    <string name="top_mode">Показывать верхнюю строку</string>
     <string name="top_mode_auto">авто (только ТВ и приставки)</string>
     <string name="top_mode_show">всегда показывать</string>
     <string name="top_mode_hide">скрыта</string>
@@ -564,7 +564,7 @@
     <string name="d_fav">В избранное</string>
     <string name="top_big">Крупные значки, часы и дата</string>
     <string name="top_menu">Значок меню слева</string>
-    <string name="top_search">Поле поиска с набором текста</string>
+    <string name="top_search">Поиск</string>
     <string name="bg_title">Фон экрана...</string>
     <string name="bg_hint">Картинка, видео и анимация копируются в программу; картинка попадает в резервную копию, видео и анимация нет (они большие).</string>
     <string name="bg_none">По теме (без фона)</string>
@@ -955,7 +955,7 @@
     <string name="backups_open_h">Копии и версии приложений, сохранённые перед удалением</string>
     <string name="backup_save_h">Настройки и раскладка «Дома» одним файлом</string>
     <string name="backup_load_h">Возвращает настройки из файла</string>
-    <string name="backup_here_h">Копия в папке программы на устройстве</string>
+    <string name="backup_here_h">Дата и время в имени; копия и в «Загрузках»</string>
     <string name="backup_restore_here_h">Возвращает настройки из папки программы</string>
     <string name="about_site_h">Описание и загрузка</string>
     <string name="about_tg_h">Новости и обновления</string>
@@ -995,7 +995,7 @@
     <string name="blk_ui_c">Порядок и скрытые</string>
     <string name="blk_st_a">Тема и цвета</string>
     <string name="blk_st_b">Плитки, фон, значки</string>
-    <string name="blk_hm_a">Вид «Дома»</string>
+    <string name="blk_hm_a">Запуск и вид «Дома»</string>
     <string name="blk_hm_b">Панель «Все приложения»</string>
     <string name="blk_sy_a">Главный экран</string>
     <string name="blk_sy_b">Память и запуск</string>
@@ -1339,4 +1339,5 @@
     <string name="notif_ongoing_hint">Постоянные уведомления (VPN, музыка, служебные) система не даёт убрать. По умолчанию они скрыты в окне уведомлений и в цифре колокольчика.</string>
     <string name="nt_show_hidden">Показать скрытые (%1$d)</string>
     <string name="nt_hide_hidden">Не показывать скрытые</string>
+    <string name="backup_here_done2">Сохранено: %1$s (в папке программы и в «Загрузках»)</string>
 </resources>
