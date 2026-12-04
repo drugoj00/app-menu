@@ -211,7 +211,7 @@
     <string name="backup_hint">The copy has all settings, the order of icons, hidden apps and own icons. The ADB key is not included. A copy is also saved automatically in the program folder every time you leave the program (one per day, the last 7 are kept).</string>
     <string name="backup_save">Save copy to a file...</string>
     <string name="backup_load">Restore from a file...</string>
-    <string name="backup_here">Save copy in the program folder</string>
+    <string name="backup_here">Save a copy with date and time</string>
     <string name="backup_restore_here">Restore from the program folder</string>
     <string name="backup_here_done">Saved: %1$s</string>
     <string name="backup_saved">Copy saved</string>
@@ -478,7 +478,7 @@
     <string name="voice_cap_hint">The button you press will open voice search. Arrows and OK cannot be used. Back cancels.</string>
     <string name="voice_cap_cancel">Cancel</string>
     <string name="voice_key_saved">Button %1$s opens voice search</string>
-    <string name="top_mode">Top bar</string>
+    <string name="top_mode">Show the top bar</string>
     <string name="top_mode_auto">auto (TV and boxes only)</string>
     <string name="top_mode_show">always shown</string>
     <string name="top_mode_hide">hidden</string>
@@ -564,7 +564,7 @@
     <string name="d_fav">Add to Favourites</string>
     <string name="top_big">Large icons, clock and date</string>
     <string name="top_menu">Menu icon on the left</string>
-    <string name="top_search">Search field with text input</string>
+    <string name="top_search">Search</string>
     <string name="bg_title">Background...</string>
     <string name="bg_hint">Picture, video and animation are copied into the app; a picture goes into the backup, video and animation do not (they are big).</string>
     <string name="bg_none">By the theme</string>
@@ -955,7 +955,7 @@
     <string name="backups_open_h">Copies and versions of apps saved before removal</string>
     <string name="backup_save_h">Settings and the Home layout in one file</string>
     <string name="backup_load_h">Brings the settings back from a file</string>
-    <string name="backup_here_h">A copy in the program folder on the device</string>
+    <string name="backup_here_h">Date and time in the name; also in Downloads</string>
     <string name="backup_restore_here_h">Brings the settings back from the program folder</string>
     <string name="about_site_h">Description and download</string>
     <string name="about_tg_h">News and updates</string>
@@ -995,7 +995,7 @@
     <string name="blk_ui_c">Order and hidden apps</string>
     <string name="blk_st_a">Theme and colors</string>
     <string name="blk_st_b">Tiles, background, icons</string>
-    <string name="blk_hm_a">Home look</string>
+    <string name="blk_hm_a">Home start and look</string>
     <string name="blk_hm_b">All apps panel</string>
     <string name="blk_sy_a">Home screen</string>
     <string name="blk_sy_b">Memory and start</string>
@@ -1339,4 +1339,5 @@
     <string name="notif_ongoing_hint">The system does not let you remove ongoing notifications (VPN, music, system). By default they are hidden in the notifications window and in the bell number.</string>
     <string name="nt_show_hidden">Show hidden (%1$d)</string>
     <string name="nt_hide_hidden">Do not show hidden</string>
+    <string name="backup_here_done2">Saved: %1$s (in the program folder and in Downloads)</string>
 </resources>

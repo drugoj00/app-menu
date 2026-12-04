@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="top_h_search">Search</string>
+    <string name="top_h_buttons">Buttons</string>
+    <string name="top_h_info">Weather, clock and icons</string>
+    <string name="top_h_look">Bar look</string>
+    <string name="top_h_order">Layout</string>
+    <string name="top_h_more">More</string>
+    <string name="top_search_show">Show search</string>
+    <string name="top_search_kind">How to show search</string>
+    <string name="tk_field">Field</string>
+    <string name="tk_icon">Icon</string>
+    <string name="tk_mic">Mic only</string>
+    <string name="top_order_open">Order and empty spaces...</string>
+    <string name="top_order_title">Order of items</string>
+    <string name="top_hub">Top bar...</string>
+    <string name="top_hub_back">All top bar settings...</string>
+    <string name="top_hub_set">Set up the top bar</string>
+    <string name="top_hub_set_h">Search, buttons, weather, clock, look and order in one window</string>
+    <string name="blk_hm_top">Top bar</string>
+    <string name="top_show_bar">Show the top bar</string>
+</resources>
