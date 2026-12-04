@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="top_h_search">Пошук</string>
+    <string name="top_h_buttons">Кнопки</string>
+    <string name="top_h_info">Погода, годинник і значки</string>
+    <string name="top_h_look">Вигляд рядка</string>
+    <string name="top_h_order">Розташування</string>
+    <string name="top_h_more">Додатково</string>
+    <string name="top_search_show">Показувати пошук</string>
+    <string name="top_search_kind">Як показувати пошук</string>
+    <string name="tk_field">Поле</string>
+    <string name="tk_icon">Значок</string>
+    <string name="tk_mic">Лише мікрофон</string>
+    <string name="top_order_open">Порядок і порожні місця...</string>
+    <string name="top_order_title">Порядок елементів</string>
+    <string name="top_hub">Верхній рядок...</string>
+    <string name="top_hub_back">Усі налаштування верхнього рядка...</string>
+    <string name="top_hub_set">Налаштувати верхній рядок</string>
+    <string name="top_hub_set_h">Пошук, кнопки, погода, годинник, вигляд і порядок в одному вікні</string>
+    <string name="blk_hm_top">Верхній рядок</string>
+    <string name="top_show_bar">Показувати верхній рядок</string>
+</resources>

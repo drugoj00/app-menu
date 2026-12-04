@@ -211,7 +211,7 @@
     <string name="backup_hint">У копії всі налаштування, порядок значків, приховані застосунки та свої значки. Ключ ADB не входить. Копія також сама зберігається в теку програми під час кожного виходу (по одній за день, зберігаються 7 останніх).</string>
     <string name="backup_save">Зберегти копію у файл...</string>
     <string name="backup_load">Відновити з файлу...</string>
-    <string name="backup_here">Зберегти копію в теку програми</string>
+    <string name="backup_here">Зберегти копію з датою і часом</string>
     <string name="backup_restore_here">Відновити з теки програми</string>
     <string name="backup_here_done">Збережено: %1$s</string>
     <string name="backup_saved">Копію збережено</string>
@@ -428,7 +428,7 @@
     <string name="st_open">Відкрити налаштування</string>
     <string name="st_hide">Сховати значок</string>
     <string name="st_top">Верхня смужка...</string>
-    <string name="top_title">Верхня смужка</string>
+    <string name="top_title">Верхній рядок</string>
     <string name="top_voice">Кнопка «Голос»</string>
     <string name="top_shown">показано</string>
     <string name="top_hidden">сховано</string>
@@ -478,7 +478,7 @@
     <string name="voice_cap_hint">Натиснута кнопка відкриватиме голосовий пошук. Стрілки та ОК використовувати не можна. «Назад» скасовує.</string>
     <string name="voice_cap_cancel">Скасувати</string>
     <string name="voice_key_saved">Кнопка «%1$s» відкриває голосовий пошук</string>
-    <string name="top_mode">Верхня смужка</string>
+    <string name="top_mode">Показувати верхній рядок</string>
     <string name="top_mode_auto">авто (лише ТБ і приставки)</string>
     <string name="top_mode_show">завжди показувати</string>
     <string name="top_mode_hide">приховано</string>
@@ -564,7 +564,7 @@
     <string name="d_fav">До обраного</string>
     <string name="top_big">Великі значки, годинник і дата</string>
     <string name="top_menu">Значок меню ліворуч</string>
-    <string name="top_search">Поле пошуку з набором тексту</string>
+    <string name="top_search">Пошук</string>
     <string name="bg_title">Тло екрана...</string>
     <string name="bg_hint">Картинка, відео й анімація копіюються до програми; картинка потрапляє до резервної копії, відео та анімація ні (вони великі).</string>
     <string name="bg_none">За темою (без тла)</string>
@@ -955,7 +955,7 @@
     <string name="backups_open_h">Копії та версії застосунків, збережені перед видаленням</string>
     <string name="backup_save_h">Налаштування та розкладка «Дому» одним файлом</string>
     <string name="backup_load_h">Повертає налаштування з файлу</string>
-    <string name="backup_here_h">Копія в теці програми на пристрої</string>
+    <string name="backup_here_h">Дата і час в імені; копія й у «Завантаженнях»</string>
     <string name="backup_restore_here_h">Повертає налаштування з теки програми</string>
     <string name="about_site_h">Опис і завантаження</string>
     <string name="about_tg_h">Новини та оновлення</string>
@@ -995,7 +995,7 @@
     <string name="blk_ui_c">Порядок і приховані</string>
     <string name="blk_st_a">Тема та кольори</string>
     <string name="blk_st_b">Плитки, тло, значки</string>
-    <string name="blk_hm_a">Вигляд «Дому»</string>
+    <string name="blk_hm_a">Запуск і вигляд «Дому»</string>
     <string name="blk_hm_b">Панель «Усі застосунки»</string>
     <string name="blk_sy_a">Головний екран</string>
     <string name="blk_sy_b">Пам’ять і запуск</string>
@@ -1339,4 +1339,5 @@
     <string name="notif_ongoing_hint">Постійні сповіщення (VPN, музику, службові) система не дозволяє прибрати. За замовчуванням вони приховані у вікні сповіщень і в цифрі дзвінка.</string>
     <string name="nt_show_hidden">Показати приховані (%1$d)</string>
     <string name="nt_hide_hidden">Не показувати приховані</string>
+    <string name="backup_here_done2">Збережено: %1$s (у теці програми і в «Завантаженнях»)</string>
 </resources>
