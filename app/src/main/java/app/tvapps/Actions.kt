@@ -10,14 +10,27 @@ object Actions {
 
     suspend fun forceStop(pkg: String): Boolean = ok(Adb.shell("am force-stop $pkg"))
 
-    /** Кэш: на Android 11+ системная команда; на старых хотя бы внешний кэш в Android/data. */
+    private val PKG_NAME = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$")
+
+    /**
+     * Кэш. 04.12.2026 (25.0, код 86): `pm clear --cache-only` на Android 14 и старше не знает ключ `--cache-only` и молча стирает ВСЕ данные
+     * приложения, но пишет «Success» (проверено на эмуляторах Android 10 и 11: пропали файлы и настройки). Поэтому системная команда
+     * только на Android 15 и новее (там проверено: кэш пуст, файлы целы); ниже стираем только каталоги кэша: внутренний (нужен root)
+     * и внешний в Android/data. Никаких `pm clear` без ключа нет нигде.
+     */
     suspend fun clearCache(pkg: String): Boolean {
-        // 19.2: на Samsung SM-A146P (Android 15) `pm clear --cache-only` зависает по ADB; под `timeout 10` не висим, без `timeout` (если его нет) пробуем обычно
-        var out = Adb.shell("timeout 10 pm clear --cache-only $pkg")
-        if (!out.contains("Success", true) && (out.contains("not found", true) || out.contains("inaccessible", true) || out.contains("unknown", true))) out = Adb.shell("pm clear --cache-only $pkg")
-        if (out.contains("Success", true)) return true
-        val ext = Adb.shell("rm -rf /sdcard/Android/data/$pkg/cache/* /sdcard/Android/data/$pkg/cache/.[!.]* 2>&1; echo END")
-        return ext.contains("END")
+        if (!PKG_NAME.matches(pkg)) return false
+        if (android.os.Build.VERSION.SDK_INT >= 35) {
+            // 19.2: на Samsung SM-A146P (Android 15) `pm clear --cache-only` зависает по ADB; под `timeout 10` не висим, без `timeout` (если его нет) пробуем обычно
+            var out = Adb.shell("timeout 10 pm clear --cache-only $pkg")
+            if (!out.contains("Success", true) && (out.contains("not found", true) || out.contains("inaccessible", true) || out.contains("unknown", true))) out = Adb.shell("pm clear --cache-only $pkg")
+            if (out.contains("Success", true)) return true
+        }
+        val out = Adb.shell(
+            "rm -rf /data/data/$pkg/cache/* /data/data/$pkg/cache/.[!.]* /data/data/$pkg/code_cache/* /data/user/0/$pkg/cache/* /data/user/0/$pkg/code_cache/* 2>/dev/null; " +
+                "rm -rf /sdcard/Android/data/$pkg/cache/* /sdcard/Android/data/$pkg/cache/.[!.]* 2>/dev/null; echo END"
+        )
+        return out.contains("END")
     }
 
     suspend fun clearData(pkg: String): Boolean = Adb.shell("pm clear $pkg").contains("Success", true)
