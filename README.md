@@ -16,7 +16,7 @@ App Menu replaces the stock app list with a big grid made for a remote and for t
 
 **Version 25.0.** [AppMenu-25.0.apk](https://github.com/drugoj00/app-menu/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/app-menu/releases)
 
-SHA-256: `b3dfb8cecf3846a11028c4c9a81ad65b94b16e131124b152e92682b9a281bc33`
+SHA-256: `147d17ca169b49e0054162c08fe259ca59498f9ef090791b19bdcf3185ccebdc`
 
 ## What's new in 25.0
 
@@ -28,6 +28,7 @@ SHA-256: `b3dfb8cecf3846a11028c4c9a81ad65b94b16e131124b152e92682b9a281bc33`
 - Large translucent clock in the middle of Home, a weather widget on the left next to search, and icon-only search are switches, so everyone can keep what they like
 - Fixed: search could not be fully removed from the top bar: after turning off the search field the "Voice" button stayed; it is now a separate "Mic only" mode
 - Fixed: list windows on wide, low screens (for example a car head unit in landscape) showed only two rows: the window height is now based on the screen height
+- Fixed: the "Cache" button in the icon long-press menu (and the automatic cache cleaning) on Android 14 and older erased not only the cache but all app data: now only the cache is erased
 
 ## Features
 
