@@ -14,21 +14,16 @@ App Menu replaces the stock app list with a big grid made for a remote and for t
 
 ## Download
 
-**Version 25.0.** [AppMenu-25.0.apk](https://github.com/drugoj00/app-menu/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/app-menu/releases)
+**Version 26.0.** [AppMenu-26.0.apk](https://github.com/drugoj00/app-menu/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/app-menu/releases)
 
-SHA-256: `147d17ca169b49e0054162c08fe259ca59498f9ef090791b19bdcf3185ccebdc`
+SHA-256: `f147d6181bd7530886b34c87597a413980592c50ff7d2f370301c43ece9473dc`
 
-## What's new in 25.0
+## What's new in 26.0
 
-- The top bar is set up in one place: long-press an empty spot on Home, item "Top bar..." (and the same section in Settings, Home); instead of three separate windows and repeated items, everything is grouped: Search, Buttons, Weather, clock and icons, Bar look, Layout, Advanced
-- Master switch "Show the top bar": when it is off, the dependent items are greyed out and skipped by the remote
-- Search: one switch "Show search" and a choice "How to show search": Field, Icon or Mic only; turning it off removes search completely (field, icon, mic, empty space and remote focus), turning it on brings it back as it was
-- Settings copies with date and time in the name (AppMenu-backup-YYYYMMDD-HHMMSS): saved in the app folder and in Downloads, the last 30 are kept; restore shows a list of copies
-- The backplate behind "Memory clean" is removed by a separate switch (off by default, as before)
-- Large translucent clock in the middle of Home, a weather widget on the left next to search, and icon-only search are switches, so everyone can keep what they like
-- Fixed: search could not be fully removed from the top bar: after turning off the search field the "Voice" button stayed; it is now a separate "Mic only" mode
-- Fixed: list windows on wide, low screens (for example a car head unit in landscape) showed only two rows: the window height is now based on the screen height
-- Fixed: the "Cache" button in the icon long-press menu (and the automatic cache cleaning) on Android 14 and older erased not only the cache but all app data: now only the cache is erased
+- VPN icon (a key) in the top bar: hidden by default, turn it on in “Top bar”, item “VPN (key)”; while VPN is not connected the icon is crossed out
+- Icons of any apps in the top bar: bright when the app is running, dim when it is not; tapping gives a choice: open, notification buttons, stop (if the ADB link is on), remove the icon
+- In the bell, tapping a notification that has buttons opens a choice: open it or press the notification button
+- Fixed: top bar icons dragged with the mouse popped up an extra window and jumped; now the icon follows the cursor and an orange line shows where it will land
 
 ## Features
 
@@ -65,7 +60,7 @@ SHA-256: `147d17ca169b49e0054162c08fe259ca59498f9ef090791b19bdcf3185ccebdc`
 
 ## Quick start
 
-1. Download AppMenu-25.0.apk and install it (allow installing from this source if Android asks). The icon “App Menu” appears in the list of apps (on a TV box in the Leanback launcher).
+1. Download AppMenu-26.0.apk and install it (allow installing from this source if Android asks). The icon “App Menu” appears in the list of apps (on a TV box in the Leanback launcher).
 2. Open it: apps are launched with OK or a tap, a long press (or holding OK, or the Menu key) opens the action card. To use it instead of the stock menu turn on “Launcher mode” in Settings.
 3. To act on other apps connect ADB: Settings → “Connect ADB”. Android 9 and older TV boxes with network ADB connect by themselves. Android 11+: turn on the “App Menu” service in Accessibility once, press “Connect automatically”. Android 10 and older: run adb tcpip 5555 once from a computer (repeat after a reboot). With root none of this is needed: allow root for the app once and it connects by itself.
 
