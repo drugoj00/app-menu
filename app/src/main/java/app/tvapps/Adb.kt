@@ -46,7 +46,7 @@ object AdbWhy {
     fun wifiDebugOff(ctx: Context): Boolean = android.os.Build.VERSION.SDK_INT >= 30 &&
         runCatching { android.provider.Settings.Global.getInt(ctx.contentResolver, "adb_wifi_enabled", 1) == 0 }.getOrDefault(false)
 
-    /** Главная причина для показа: на Android 11+ важнее состояние беспроводной отладки, на старых — порт 5555. */
+    /** Главная причина для показа: на Android 11+ важнее состояние беспроводной отладки, на старых - порт 5555. */
     fun summary(): Int {
         if (android.os.Build.VERSION.SDK_INT >= 30 && wireless != NONE) return wireless
         return if (local != NONE) local else wireless
@@ -203,7 +203,7 @@ object Adb {
         }.getOrDefault(false)
     }
 
-    /** Команда в постоянной root-оболочке. null: оболочка недоступна (запасной путь — отдельный su). */
+    /** Команда в постоянной root-оболочке. null: оболочка недоступна (запасной путь - отдельный su). */
     private fun rootShellRun(cmd: String, timeoutMs: Long): String? = synchronized(rsLock) {
         if (!rsEnsure()) { if (rootOn) rootLost("su не запускается"); return null }
         val q = rsQueue!!

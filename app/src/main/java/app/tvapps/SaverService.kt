@@ -309,7 +309,7 @@ class SaverService : Service() {
 
     private val irqRe = Regex("touch|ts_|_ts|tp_|goodix|gt9|ft5|focal|synap|atmel|elan|cyttsp|mxt|himax|novatek|nvt|keypad|gpio-keys|gpio_keys|button|rmi4|remote|mouse|hid", RegexOption.IGNORE_CASE)
 
-    /** Счётчики прерываний: растёт строка тач-контроллера или кнопок — было касание/нажатие. Шумящие строки (меняются постоянно) отбрасываются. */
+    /** Счётчики прерываний: растёт строка тач-контроллера или кнопок - было касание/нажатие. Шумящие строки (меняются постоянно) отбрасываются. */
     private fun scanIrq(text: String) {
         val s = SaverBus.sensors.getValue("irq")
         val rx = Regex("^\\s*(\\w+):\\s+((?:\\d+\\s+)+)(.*)$")
@@ -401,7 +401,7 @@ class SaverService : Service() {
         return i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
     }
 
-    /** null — можно показывать; иначе причина (с «~» в начале: обычное ожидание, в журнал не пишется). */
+    /** null - можно показывать; иначе причина (с «~» в начале: обычное ожидание, в журнал не пишется). */
     private fun blocker(c: SaverCfg): String? {
         val now = SystemClock.elapsedRealtime()
         val idle = now - SaverBus.lastActive
@@ -411,7 +411,7 @@ class SaverService : Service() {
         if (!SaverBus.anyAlive() && !c.schedOn) return getString(R.string.sv_r_no_sensors)
         val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         if (am.mode != AudioManager.MODE_NORMAL) return getString(R.string.sv_r_call)
-        // 18.11.2026: не только isMusicActive (пропускает часть плееров с аппаратным декодированием) — см. SaverAudio в SaverCore.kt
+        // 18.11.2026: не только isMusicActive (пропускает часть плееров с аппаратным декодированием) - см. SaverAudio в SaverCore.kt
         val music = SaverAudio.playingOrRecently(applicationContext, c.soundGraceSec * 1000L)
         if (c.sound == 0 && music) return getString(R.string.sv_r_sound)
         if (c.sound == 1 && !music) return getString(R.string.sv_r_no_music)
@@ -442,7 +442,7 @@ class SaverService : Service() {
         showNow(c, "бездействие", -1)
     }
 
-    /** Способы показа по очереди: оверлей и отдельное окно; [only] = 1 или 2 — только этот способ (для проверки), -1 — по настройке с запасным. */
+    /** Способы показа по очереди: оверлей и отдельное окно; [only] = 1 или 2 - только этот способ (для проверки), -1 - по настройке с запасным. */
     private fun showNow(c: SaverCfg, why: String, only: Int) {
         if (SaverBus.shown) return
         val w = if (only >= 0) only else c.way

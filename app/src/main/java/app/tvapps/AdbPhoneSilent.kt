@@ -51,7 +51,7 @@ object AdbPhoneSilent {
         return true to ""
     }
 
-    /** Передать файл службе и дождаться ответа. Результат: "ok" или "fail:причина"; "unavailable" — службу запустить не удалось (откат на окно ADB-phon). */
+    /** Передать файл службе и дождаться ответа. Результат: "ok" или "fail:причина"; "unavailable" - службу запустить не удалось (откат на окно ADB-phon). */
     suspend fun install(ctx: Context, file: File, label: String, onProgress: (String) -> Unit): String {
         val app = ctx.applicationContext
         val cn = target(app)
@@ -88,7 +88,7 @@ object AdbPhoneSilent {
         val started = runCatching { app.startService(i) != null }.getOrDefault(false) ||
             runCatching { androidx.core.content.ContextCompat.startForegroundService(app, i); true }.getOrDefault(false)
         if (!started) return "unavailable"
-        // до 4 минут: установка идёт в фоне у ADB-phon; нет ответа — решает проверка версии у вызывающего
+        // до 4 минут: установка идёт в фоне у ADB-phon; нет ответа - решает проверка версии у вызывающего
         return withTimeoutOrNull(4 * 60_000L) { done.await() } ?: "fail:" + app.getString(R.string.inst_timeout_silent)
     }
 }

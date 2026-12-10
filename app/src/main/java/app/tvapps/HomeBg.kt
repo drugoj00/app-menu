@@ -183,7 +183,7 @@ private fun decodeBg(path: String): android.graphics.Bitmap? {
     return BitmapFactory.decodeFile(path)
 }
 
-/** Яркость фона «Дома» под верхней строкой (0 тёмный, 1 светлый); null — неизвестна (нет фона, видео или анимация). */
+/** Яркость фона «Дома» под верхней строкой (0 тёмный, 1 светлый); null - неизвестна (нет фона, видео или анимация). */
 internal object BgLum {
     var top by androidx.compose.runtime.mutableStateOf<Float?>(null)
 
@@ -238,7 +238,7 @@ private fun LiveGradient(base: Color) {
         }
         return
     }
-    // 18.11.2026: свой бесконечный цикл с фиксированным масштабом вместо rememberInfiniteTransition — см. fixedInfiniteFloatAsState (Desks.kt)
+    // 18.11.2026: свой бесконечный цикл с фиксированным масштабом вместо rememberInfiniteTransition - см. fixedInfiniteFloatAsState (Desks.kt)
     val f by fixedInfiniteFloatAsState(0f, 1f, 14000, LinearEasing)
     // свой слой: движение градиента перерисовывает только его, а не весь экран с плитками (на слабых процессорах это давало дёргание)
     Canvas(Modifier.fillMaxSize().graphicsLayer()) {

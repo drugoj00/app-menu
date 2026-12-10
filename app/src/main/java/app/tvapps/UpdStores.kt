@@ -113,7 +113,7 @@ object UpdStores {
         return AgSession(useHost, sign, System.currentTimeMillis()).also { agCached = it }
     }
 
-    /** Версия и ссылка на APK в AppGallery для пакета; null — в магазине нет более новой. */
+    /** Версия и ссылка на APK в AppGallery для пакета; null - в магазине нет более новой. */
     fun appGallery(ctx: Context, pkg: String, instCode: Long): UpdCand? {
         val s = agSession(ctx)
         val req = JSONObject().put("params", JSONArray().put(JSONObject().put("package", pkg).put("version", instCode))).toString()
@@ -185,7 +185,7 @@ object UpdStores {
         return (0 until c.length()).any { c.getJSONObject(it).optString("packageName") == pkg }
     }
 
-    /** Ссылка на APK из ответа download-link: ".zip" у RuStore — обёртка, сам APK лежит по тому же пути с расширением ".apk". */
+    /** Ссылка на APK из ответа download-link: ".zip" у RuStore - обёртка, сам APK лежит по тому же пути с расширением ".apk". */
     fun parseRsLink(json: String): String? {
         val a = JSONObject(json).optJSONArray("downloadUrls") ?: return null
         val u = a.optJSONObject(0)?.optString("url").orEmpty().ifBlank { return null }

@@ -14,7 +14,7 @@ class App : Application() {
         super.onCreate()
         instance = this
         // 18.11.2026: запасной уровень защиты от урезанного системного масштаба анимации для декларативных Compose-анимаций
-        // (animate*AsState, animateContentSize, Modifier.animateItem и т.п.), которым нельзя подставить свой withContext —
+        // (animate*AsState, animateContentSize, Modifier.animateItem и т.п.), которым нельзя подставить свой withContext -
         // см. подробности у AnimScale (Desks.kt). Максимально рано, до первой отрисовки Compose.
         AnimScale.forceFull()
         // замена пакета: нет APK/ресурсов, не падаем в цикле (CodeGuard)

@@ -114,7 +114,7 @@ object InstallerPick {
         else -> id
     }
 
-    /** Окно выбора: null — отказ. Пара: id и «запомнить». */
+    /** Окно выбора: null - отказ. Пара: id и «запомнить». */
     private suspend fun ask(name: String, opts: List<Opt>): Pair<String, Boolean>? = lock.withLock {
         val d = CompletableDeferred<Pair<String, Boolean>?>()
         val rq = Req(name, opts, d)
@@ -139,7 +139,7 @@ object InstallerPick {
     /** Отменяет открытое окно «Установить через…» (клавиши «Назад», «Домой»). */
     fun cancelPending(): Boolean { val r = req ?: return false; answer(r, null); return true }
 
-    /** Какой установщик взять: окно (если включено «Спрашивать»), иначе запомненный, а если он недоступен, ADB при наличии, иначе системный. null — отказ. */
+    /** Какой установщик взять: окно (если включено «Спрашивать»), иначе запомненный, а если он недоступен, ADB при наличии, иначе системный. null - отказ. */
     suspend fun choose(ctx: Context, name: String, count: Int, sample: File?): String? {
         val app = ctx.applicationContext
         val opts = withContext(Dispatchers.IO) { options(app, count, sample) }
@@ -181,7 +181,7 @@ object InstallerPick {
     /**
      * Установка выбранным способом. Порядок (9.0): выбор установщика уже сделан → ОКНО СВЕДЕНИЙ О ПАКЕТЕ для ВСЕХ способов (до любого запуска установщика) → «Установить» → установка.
      * Другие приложения до окна сведений не открываются. «ADB-phon»: тихая передача файла службе ADB-phon без его экрана; если службы нет, откат на окно ADB-phon (в окне сведений об этом сказано).
-     * «Через ADB этого устройства» — только собственный ADB-клиент программы. Итог: "ok", "system" (передано, итог по версии) или "fail:…".
+     * «Через ADB этого устройства» - только собственный ADB-клиент программы. Итог: "ok", "system" (передано, итог по версии) или "fail:…".
      */
     suspend fun dispatch(ctx: Context, id: String, pkg: String, files: List<File>, name: String, confirm: Boolean = true): String {
         val app = ctx.applicationContext

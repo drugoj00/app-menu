@@ -1553,6 +1553,7 @@ private fun AllApps(tick: Int, asHome: Boolean, onFullscreenChanged: () -> Unit)
 
     val topOnScreen = rememberOnScreen()
     if (topOnScreen && TopUi.notifs.value) NotificationsDialog { TopUi.notifs.value = false }
+    TopUi.appAct.value?.let { p -> if (topOnScreen) AppActionDialog(p) { TopUi.appAct.value = null } }
     if (topOnScreen && TopUi.recents.value) RecentsDialog(apps, { e -> Cfg.countLaunch(e.pkg); runCatching { ctx.startActivity(e.launch) } }) { TopUi.recents.value = false }
     if (deskMenu) HalfUi {
         DeskMenuDialog(

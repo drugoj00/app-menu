@@ -53,6 +53,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.zIndex
@@ -95,6 +96,11 @@ internal object HIcons {
     val wifi = v("wifi", "M1,9l2,2c4.97,-4.97 13.03,-4.97 18,0l2,-2C16.93,2.93 7.08,2.93 1,9zM9,17l3,3 3,-3c-1.65,-1.66 -4.34,-1.66 -6,0zM5,13l2,2c2.76,-2.76 7.24,-2.76 10,0l2,-2C15.14,9.14 8.87,9.14 5,13z")
     val wifiOff = v("wifiOff", "M22.99,9C19.15,5.16 13.8,3.76 8.84,4.78l2.52,2.52c3.47,-0.17 6.99,1.05 9.63,3.7l2,-2zM18.99,13c-1.29,-1.29 -2.84,-2.13 -4.49,-2.56l3.53,3.53 0.96,-0.97zM2,3.05L5.07,6.1C3.6,6.82 2.22,7.78 1,9l1.99,2c1.24,-1.24 2.67,-2.16 4.2,-2.77l2.24,2.24C7.81,10.89 6.27,11.73 5,13v0.01L6.99,15c1.36,-1.36 3.14,-2.04 4.92,-2.06L18.98,20l1.27,-1.26L3.29,1.79 2,3.05zM9,17l3,3 3,-3c-1.65,-1.66 -4.34,-1.66 -6,0z")
     val eth = v("eth", "M7.77,6.76L6.23,5.48 0.82,12l5.41,6.52 1.54,-1.28L3.42,12l4.35,-5.24zM7,13h2v-2L7,11v2zM17,11h-2v2h2v-2zM11,13h2v-2h-2v2zM17.77,5.48l-1.54,1.28L20.58,12l-4.35,5.24 1.54,1.28L23.18,12l-5.41,-6.52z")
+    // 26.0 (просьба владелицы 10.12.2026): ключик VPN; когда VPN не подключён, ключик зачёркнут (чётно-нечётная заливка: полоса вырезает пробел в самом ключе)
+    val vpn = v("vpn", "M12.65,10C11.83,7.67 9.61,6 7,6c-3.31,0 -6,2.69 -6,6s2.69,6 6,6c2.61,0 4.83,-1.67 5.65,-4H17v4h4v-4h2v-4H12.65zM7,14c-1.1,0 -2,-0.9 -2,-2s0.9,-2 2,-2 2,0.9 2,2 -0.9,2 -2,2z")
+    val vpnOff: ImageVector = ImageVector.Builder("vpnOff", 24.dp, 24.dp, 24f, 24f).addPath(
+        PathParser().parsePathString("M12.65,10C11.83,7.67 9.61,6 7,6c-3.31,0 -6,2.69 -6,6s2.69,6 6,6c2.61,0 4.83,-1.67 5.65,-4H17v4h4v-4h2v-4H12.65zM7,14c-1.1,0 -2,-0.9 -2,-2s0.9,-2 2,-2 2,0.9 2,2 -0.9,2 -2,2zM3.56,2.41L21.96,20.01L20.44,21.59L2.04,3.99z").toNodes(),
+        fill = SolidColor(Color.Black), pathFillType = androidx.compose.ui.graphics.PathFillType.EvenOdd).build()
     val usb = v("usb", "M15,7v4h1v2h-3V5h2l-3,-4 -3,4h2v8H8v-2.07c0.7,-0.37 1.2,-1.08 1.2,-1.93 0,-1.21 -0.99,-2.2 -2.2,-2.2 -1.21,0 -2.2,0.99 -2.2,2.2 0,0.85 0.5,1.56 1.2,1.93V13c0,1.11 0.89,2 2,2h3v3.05c-0.71,0.37 -1.2,1.1 -1.2,1.95 0,1.22 0.99,2.2 2.2,2.2 1.21,0 2.2,-0.98 2.2,-2.2 0,-0.85 -0.49,-1.58 -1.2,-1.95V15h3c1.11,0 2,-0.89 2,-2v-2h1V7h-4z")
     val mic = v("mic", "M12,14c1.66,0 2.99,-1.34 2.99,-3L15,5c0,-1.66 -1.34,-3 -3,-3S9,3.34 9,5v6c0,1.66 1.34,3 3,3zM17.3,11c0,3 -2.54,5.1 -5.3,5.1S6.7,14 6.7,11L5,11c0,3.41 2.72,6.23 6,6.72L11,21h2v-3.28c3.28,-0.48 6,-3.3 6,-6.72h-1.7z")
     /** «Глазик» в полях пароля: показать и скрыть. */
@@ -189,9 +195,13 @@ internal fun HomeBox(
     zoomOnFocus: Boolean = false,
     /** 26.11.2026: без подложки и при выборе (крупные часы): остаётся только рамка */
     clearFocus: Boolean = false,
+    /** 26.0 (просьба владелицы 10.12.2026): значок верхней строки перетаскивается мышью и пальцем сразу, без окна; ведёт этот держатель */
+    topDrag: TopDragCtl? = null,
+    topId: String = "",
     content: @Composable BoxScope.() -> Unit,
 ) {
     val selfReq = focusReq ?: remember { FocusRequester() }
+    androidx.compose.runtime.DisposableEffect(topId, topDrag) { onDispose { if (topDrag != null) topDrag.rects.remove(topId) } }
     androidx.compose.runtime.DisposableEffect(memKey) {
         if (memKey != null) TileFocus.reqs[memKey] = selfReq
         onDispose { if (memKey != null && TileFocus.reqs[memKey] === selfReq) TileFocus.reqs.remove(memKey) }
@@ -216,7 +226,8 @@ internal fun HomeBox(
     val zoomNow = if (zoomOnFocus) fixedAnimateFloatAsState(zoomTarget, label = "hz").value else 1f
     Box(
         modifier
-            .layout { m, c -> val pl = m.measure(c); layout(pl.width, pl.height) { pl.place(0, 0, if (focusedS.value || hover) 1f else 0f) } }   // то же, что zIndex, но состояние читается при размещении
+            .layout { m, c -> val pl = m.measure(c); layout(pl.width, pl.height) { pl.place(0, 0, if (topDrag != null && topDrag.id == topId) 3f else if (focusedS.value || hover) 1f else 0f) } }
+            .then(if (topDrag != null) Modifier.graphicsLayer { val s = topDrag.shift(topId); translationX = s.x; translationY = s.y; if (topDrag.id == topId) { scaleX = 1.12f; scaleY = 1.12f; alpha = 0.92f } } else Modifier)   // то же, что zIndex, но состояние читается при размещении
             .then(if (zoomNow != 1f) Modifier.graphicsLayer { scaleX = zoomNow; scaleY = zoomNow } else Modifier)      // выбранный элемент выше соседей: рамка не прячется под правым (увеличения плитки нет)
             .then(hm)
             .focusRequester(selfReq)
@@ -285,11 +296,14 @@ internal fun HomeBox(
             .mouseSecondary { long() }
             .combinedClickable(
                 onClick = { if (android.os.SystemClock.elapsedRealtime() > suppressUntil) { snd(); click() } },
-                onLongClick = if (dragStart == null) ({ suppressUntil = android.os.SystemClock.elapsedRealtime() + 700; long() }) else null,
+                onLongClick = if (dragStart == null && topDrag == null) ({ suppressUntil = android.os.SystemClock.elapsedRealtime() + 700; long() }) else null,
             )
-            .onGloballyPositioned { boxCoords = it }
+            .onGloballyPositioned { boxCoords = it; if (topDrag != null) topDrag.rects[topId] = it.boundsInRoot() }
             .then(
-                if (dragStart != null && dragMove != null && dragEnd != null) Modifier.pointerInput(moving) {
+                if (topDrag != null) Modifier.pointerInput(moving, topId) {
+                    tileDragGesture({ boxCoords }, { suppressUntil = android.os.SystemClock.elapsedRealtime() + 700; long() },
+                        { p -> topDrag.start(topId, p) }, { p -> topDrag.move(p) }, { _ -> topDrag.end() }, moving, mouseFirst = true)
+                } else if (dragStart != null && dragMove != null && dragEnd != null) Modifier.pointerInput(moving) {
                     tileDragGesture({ boxCoords }, { suppressUntil = android.os.SystemClock.elapsedRealtime() + 700; long() }, dragStart, dragMove, dragEnd, moving)
                 } else Modifier.pointerInput(Unit) {
                     var acc = 0f
@@ -713,12 +727,15 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.tileDrag
     move: (androidx.compose.ui.geometry.Offset) -> Unit,
     end: (androidx.compose.ui.geometry.Offset) -> Unit,
     immediate: Boolean = false,
+    /** мышью значок берётся сразу, как только курсор сдвинулся (без удержания); касанием: удержать и вести */
+    mouseFirst: Boolean = false,
 ) = awaitEachGesture {
     val down = awaitFirstDown(requireUnconsumed = false)
     if (down.type == androidx.compose.ui.input.pointer.PointerType.Mouse && currentEvent.buttons.isSecondaryPressed) return@awaitEachGesture
     val slop = viewConfiguration.touchSlop
     // 26.11.2026 (владелица): после «Переместить» держать не нужно, плитка берётся сразу: нажал и повёл (мышью или пальцем)
-    val early = if (immediate) null else withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+    val imm = immediate || (mouseFirst && down.type == androidx.compose.ui.input.pointer.PointerType.Mouse)
+    val early = if (imm) null else withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
         while (true) {
             val ev = awaitPointerEvent()
             val ch = ev.changes.firstOrNull { it.id == down.id } ?: return@withTimeoutOrNull true
@@ -734,11 +751,11 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.tileDrag
         val ev = awaitPointerEvent()
         val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
         last = ch.position
-        if (!ch.pressed) { ch.consume(); break }
+        if (!ch.pressed) { if (started || !imm) ch.consume(); break }
         if (!started && (ch.position - down.position).getDistance() > slop) { started = true; start(root(ch.position)) }
         if (started) { ch.consume(); move(root(ch.position)) }
     }
-    if (started) end(root(last)) else if (!immediate) onLong()
+    if (started) end(root(last)) else if (!imm) onLong()
 }
 
 
@@ -845,3 +862,43 @@ internal fun Modifier.focusBorder(focused: () -> Boolean, w: androidx.compose.ui
 
 /** Заливка при фокусе: условие читается при рисовании (15.1, плавность), цвет передаётся готовым (его берут в композиции). */
 internal fun Modifier.focusFillDraw(on: () -> Boolean, color: Color): Modifier = this.drawBehind { if (on()) drawRect(color) }
+
+
+/**
+ * Перетаскивание значков верхней строки (26.0, просьба владелицы 10.12.2026: «перемещал мышкой без окон и видел, как перемещается и куда»).
+ * Значок идёт за курсором, на месте вставки стоит оранжевая черта; отпустил: значок встал туда. Координаты в корне экрана.
+ */
+internal class TopDragCtl {
+    val rects = HashMap<String, androidx.compose.ui.geometry.Rect>()
+    var id by mutableStateOf<String?>(null)
+    var from by mutableStateOf(androidx.compose.ui.geometry.Offset.Zero)
+    var pos by mutableStateOf(androidx.compose.ui.geometry.Offset.Zero)
+    /** рядом с каким элементом встанет значок и с какой стороны */
+    var target by mutableStateOf<String?>(null)
+    var after by mutableStateOf(false)
+    var onDrop: (String, String, Boolean) -> Unit = { _, _, _ -> }
+
+    fun start(i: String, p: androidx.compose.ui.geometry.Offset) { id = i; from = p; pos = p; calc() }
+    fun move(p: androidx.compose.ui.geometry.Offset) { pos = p; calc() }
+    fun end() {
+        val i = id; val t = target; val a = after
+        id = null; target = null
+        if (i != null && t != null) onDrop(i, t, a)
+    }
+    fun shift(i: String): androidx.compose.ui.geometry.Offset = if (id == i) pos - from else androidx.compose.ui.geometry.Offset.Zero
+
+    private fun calc() {
+        val me = id ?: return
+        var best: String? = null
+        var bd = Float.MAX_VALUE
+        for ((c, r) in rects) {
+            if (c == me) continue
+            val dx = if (pos.x < r.left) r.left - pos.x else if (pos.x > r.right) pos.x - r.right else 0f
+            val dy = if (pos.y < r.top) r.top - pos.y else if (pos.y > r.bottom) pos.y - r.bottom else 0f
+            val d = dx * dx + dy * dy * 4f
+            if (d < bd) { bd = d; best = c }
+        }
+        target = best
+        after = best?.let { rects[it] }?.let { pos.x > it.center.x } ?: false
+    }
+}

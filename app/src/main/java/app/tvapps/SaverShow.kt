@@ -77,7 +77,7 @@ internal fun SaverScreen(ctx: Context, cfg: SaverCfg) {
     LaunchedEffect(modes) { while (true) { delay(12_000); view = nextForecastMode(view, modes) } }
     var drift by remember { mutableStateOf(IntOffset.Zero) }
     LaunchedEffect(cfg.burn) { while (cfg.burn) { delay(60_000); drift = IntOffset(Random.nextInt(-40, 41), Random.nextInt(-30, 31)) } }
-    // 18.11.2026: fixedAnimateIntOffsetAsState вместо animateIntOffsetAsState — фиксированный масштаб (Desks.kt)
+    // 18.11.2026: fixedAnimateIntOffsetAsState вместо animateIntOffsetAsState - фиксированный масштаб (Desks.kt)
     val moved by fixedAnimateIntOffsetAsState(drift, tween(4000), label = "drift")
     var night by remember { mutableStateOf(SaverGuard.isNight(cfg)) }
     LaunchedEffect(cfg) { while (true) { night = SaverGuard.isNight(cfg); delay(30_000) } }

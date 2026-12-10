@@ -27,7 +27,7 @@ object Autostart {
     fun setOn(c: Context, v: Boolean) { sp(c).edit().putBoolean("auto_on", v).apply(); rev.intValue++ }
     fun list(c: Context): List<String> = (sp(c).getString("auto_list", "") ?: "").split(',').filter { it.isNotBlank() }
     fun setList(c: Context, l: List<String>) { sp(c).edit().putString("auto_list", l.joinToString(",")).apply(); rev.intValue++ }
-    /** Режим приложения (9.0): screen — запуск на экран, bg — запуск и сразу возврат на главный экран (приложение остаётся работать в фоне), off — в списке, но не запускать. */
+    /** Режим приложения (9.0): screen - запуск на экран, bg - запуск и сразу возврат на главный экран (приложение остаётся работать в фоне), off - в списке, но не запускать. */
     fun mode(c: Context, pkg: String): String = sp(c).getString("auto_mode_$pkg", "screen") ?: "screen"
     fun setMode(c: Context, pkg: String, m: String) { sp(c).edit().putString("auto_mode_$pkg", m).apply(); rev.intValue++ }
     fun nextMode(m: String): String = when (m) { "screen" -> "bg"; "bg" -> "off"; else -> "screen" }

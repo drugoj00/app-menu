@@ -19,7 +19,7 @@ import java.net.URL
 import java.security.MessageDigest
 import java.util.zip.ZipFile
 
-/** Найденная версия приложения в одном источнике. versionCode 0 — источник его не сообщает (сравнивается название). */
+/** Найденная версия приложения в одном источнике. versionCode 0 - источник его не сообщает (сравнивается название). */
 data class UpdCand(
     val source: String, val versionName: String, val versionCode: Long, val urls: List<String>,
     val size: Long = 0, val md5: String = "", val note: String = "", val manual: Boolean = false,
@@ -48,7 +48,7 @@ object Updates {
     private const val CACHE_MS = 6 * 3600_000L
     private val cacheLock = Any()
 
-    /** Все источники по порядку надёжности; apkpure — неофициальный API, по умолчанию выключен. */
+    /** Все источники по порядку надёжности; apkpure - неофициальный API, по умолчанию выключен. */
     val ALL_SOURCES = listOf("fdroid", "izzy", "github", "gitlab", "codeberg", "aptoide", "apkpure", "appgallery", "rustore")
     val FRAGILE = setOf("apkpure", "appgallery", "rustore")
     /** Источники, которые я не смогла проверить на живом сервере (RuStore с моей сети не отвечал). */
@@ -129,7 +129,7 @@ object Updates {
         } finally { c.disconnect() }
     }
 
-    /** Тело ответа; null — не найдено (404), ошибка — исключение. */
+    /** Тело ответа; null - не найдено (404), ошибка - исключение. */
     private fun getOrNull(url: String, token: String? = null): String? {
         val r = http(url, token)
         if (r.code == 404) return null
@@ -524,7 +524,7 @@ object Updates {
     @Suppress("DEPRECATION")
     private val sigFlags get() = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
 
-    /** Есть ли в APK машинный код под процессор устройства (нет библиотек вообще — подходит любой). */
+    /** Есть ли в APK машинный код под процессор устройства (нет библиотек вообще - подходит любой). */
     private fun abiOk(apk: File): Boolean = runCatching {
         ZipFile(apk).use { z ->
             val abis = z.entries().asSequence().map { it.name }.filter { it.startsWith("lib/") }.map { it.removePrefix("lib/").substringBefore('/') }.toSet()
@@ -558,7 +558,7 @@ object Updates {
         val instCerts = certs(inst)
         var verdict = "net"
         lastHashInfo = ""
-        // 12.0: одна попытка загрузки и сверки; RETRY — сбой, который лечится повторной загрузкой (недокачка, неверная сумма), NEXT — отказ по этому адресу, дальше следующий адрес
+        // 12.0: одна попытка загрузки и сверки; RETRY - сбой, который лечится повторной загрузкой (недокачка, неверная сумма), NEXT - отказ по этому адресу, дальше следующий адрес
         suspend fun one(url: String, first: Boolean): String {
             val name = cand.versionName
             // размер из выпуска сверяется только для файла GitHub, который в выпуске первый (для остальных адресов размер относится к другому файлу)

@@ -14,7 +14,7 @@ data class Folder(val id: String, val name: String, val pkgs: List<String>)
 object Cfg {
     private lateinit var sp: SharedPreferences
 
-    /** Число столбцов: 0 — подбирать по ширине экрана. */
+    /** Число столбцов: 0 - подбирать по ширине экрана. */
     private var columnsB by mutableIntStateOf(0)
     /** Число столбцов; на столе со своими настройками его значение. */
     val columns: Int get() = Desks.ovCols() ?: columnsB
@@ -41,13 +41,13 @@ object Cfg {
     var theme by mutableStateOf("dark"); private set
     /** Цвет акцента: teal, blue, orange, purple, pink, green. */
     var accent by mutableStateOf("teal"); private set
-    /** Язык программы: пусто — как в системе, иначе ru, uk, en. */
+    /** Язык программы: пусто - как в системе, иначе ru, uk, en. */
     var lang by mutableStateOf(""); private set
     /** Подложки значков (плашки под значками, рамка и фон плитки); по умолчанию включены. */
     var plates by mutableStateOf(true); private set
-    /** Цвет рамки выделения (наведение, выбор пультом) в меню и на «Доме»: номер в [RING_COLORS]; 0 — «по умолчанию» (акцент темы), при первом запуске выбран белый. */
+    /** Цвет рамки выделения (наведение, выбор пультом) в меню и на «Доме»: номер в [RING_COLORS]; 0 - «по умолчанию» (акцент темы), при первом запуске выбран белый. */
     var selRing by mutableIntStateOf(0); private set
-    /** Цвет рамки выделения на экране «Дом» (свой, отдельно от меню): номер в [RING_COLORS]; 0 — акцент темы (так при первом запуске). */
+    /** Цвет рамки выделения на экране «Дом» (свой, отдельно от меню): номер в [RING_COLORS]; 0 - акцент темы (так при первом запуске). */
     var homeRing by mutableIntStateOf(0); private set
     /** Оформление верхней строки «Дома» (по умолчанию как раньше: ничего у прежних пользователей не меняется). Контур значков состояния: "auto" (по яркости фона), "dark", "white", "none". */
     var statusOutline by androidx.compose.runtime.mutableStateOf("auto"); private set
@@ -74,7 +74,7 @@ object Cfg {
     var startHome by mutableStateOf(false); private set
     /** 26.11.2026 (владелица): программы, уведомления которых скрыты в окне и в цифре колокольчика (глазок справа у строки); показать скрытые можно в самом окне */
     var notifHidden by mutableStateOf<Set<String>>(emptySet()); private set
-    /** Фон плиток значков: true — прозрачный (по умолчанию), false — карточки. */
+    /** Фон плиток значков: true - прозрачный (по умолчанию), false - карточки. */
     var transparentTiles by mutableStateOf(true); private set
     /** Папки значков. */
     var folders by mutableStateOf<List<Folder>>(emptyList()); private set
@@ -113,7 +113,7 @@ object Cfg {
     var autoInstall by mutableStateOf(false); private set
     /** Сколько приложений с обновлением нашла последняя проверка: показывается в шапке. */
     var updFound by mutableIntStateOf(0); private set
-    /** Пакет набора значков; пусто — родные значки. */
+    /** Пакет набора значков; пусто - родные значки. */
     var iconPack by mutableStateOf(""); private set
     /** 15.0: значки приложений, которых нет в наборе, оформляются фоном и маской набора (если они в нём заданы). По умолчанию выключено. */
     var iconPackStyle by mutableStateOf(false); private set
@@ -130,7 +130,7 @@ object Cfg {
     var pinnedAccess by mutableStateOf<Set<String>>(emptySet()); private set
     /** Службы, которые не нужно включать заново (владелец исключил). */
     var noRestoreAccess by mutableStateOf<Set<String>>(emptySet()); private set
-    /** Пакет родного главного экрана, на который уходит второе нажатие «Домой»; пусто — выбрать самому. */
+    /** Пакет родного главного экрана, на который уходит второе нажатие «Домой»; пусто - выбрать самому. */
     var nativeHome by mutableStateOf(""); private set
     /** Родные главные экраны, отключённые железным режимом «Дом» (для возврата). */
     var hardOff by mutableStateOf<Set<String>>(emptySet()); private set
@@ -146,7 +146,7 @@ object Cfg {
     var weatherCity by mutableStateOf(""); private set
     /** Избранные приложения в порядке добавления (пакеты через запятую). */
     var favorites by mutableStateOf<List<String>>(emptyList()); private set
-    /** Куда возвращаться после запущенной программы: menu — в это меню, home — на родной главный экран. */
+    /** Куда возвращаться после запущенной программы: menu - в это меню, home - на родной главный экран. */
     var returnTo by mutableStateOf("menu"); private set
     /** Модуль «Дом» включён: кнопка «Дом» в меню, возврат в «Дом» по «Назад». Выключенный модуль оставляет только меню. */
     var homeModule by mutableStateOf(true); private set
@@ -413,7 +413,7 @@ object Cfg {
     fun folderOf(pkg: String): Folder? = folders.firstOrNull { pkg in it.pkgs }
     fun folderById(id: String): Folder? = folders.firstOrNull { it.id == id }
 
-    /** Создаёт папку; [replaceAt] — значок, на месте которого встанет папка в своём порядке. Возвращает id. */
+    /** Создаёт папку; [replaceAt] - значок, на месте которого встанет папка в своём порядке. Возвращает id. */
     fun createFolder(name: String, pkgs: List<String>, replaceAt: String?): String {
         val id = "f" + System.currentTimeMillis().toString(36) + (folders.size % 10)
         val moved = pkgs.toSet()

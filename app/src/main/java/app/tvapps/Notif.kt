@@ -48,6 +48,7 @@ object TopUi {
     val notifs = mutableStateOf(false)
     val hdmi = mutableStateOf(false)
     val emptyMenu = mutableStateOf(false)
+    val appAct = mutableStateOf<String?>(null)      // 26.0: нажатие на значок программы в верхней строке: пакет, для которого открыто окно действий
     val openTop = mutableStateOf(false)      // 25.0: открыть на «Доме» окно «Верхняя строка»
     val tick = androidx.compose.runtime.mutableIntStateOf(0)
 }
@@ -197,6 +198,15 @@ fun NotificationsDialog(onClose: () -> Unit) {
         }
     }
     val fmt = remember { SimpleDateFormat("HH:mm") }
+    // 26.0: у уведомления есть свои кнопки (например «Остановить»): по нажатию выбор, иначе сразу открывается
+    var pick by remember { mutableStateOf<NItem?>(null) }
+    val openN: (NItem) -> Unit = { n ->
+        val pi = n.sbn.notification.contentIntent
+        val ok = pi != null && runCatching { pi.send(); true }.getOrDefault(false)
+        if (!ok) ctx.packageManager.getLaunchIntentForPackage(n.sbn.packageName)?.let { runCatching { ctx.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+        if (n.sbn.notification.flags and Notification.FLAG_AUTO_CANCEL != 0) runCatching { NotifService.instance?.cancelNotification(n.key) }
+        onClose()
+    }
     val opts = buildList {
         if (!connected) {
             add(Opt(stringResource(if (trying) R.string.nt_enabling else R.string.nt_need_access), "", onClick = {
@@ -228,19 +238,22 @@ fun NotificationsDialog(onClose: () -> Unit) {
                     icon = n.icon?.let { runCatching { it.toBitmap(64, 64).asImageBitmap() }.getOrNull() },
                     removeIcon = if (n.sbn.packageName in Cfg.notifHidden) HIcons.eyeOff else HIcons.eye,
                     onRemove = { val now = android.os.SystemClock.elapsedRealtime(); if (now - lastEye > 500L) { lastEye = now; val willHide = n.sbn.packageName !in Cfg.notifHidden; Cfg.toggleNotifHidden(n.sbn.packageName); if (willHide) showHidden = false } },   // скрыли: строка сразу пропадает, режим «показать скрытые» выключается
-                    onClick = {
-                        val pi = n.sbn.notification.contentIntent
-                        val ok = pi != null && runCatching { pi.send(); true }.getOrDefault(false)
-                        if (!ok) ctx.packageManager.getLaunchIntentForPackage(n.sbn.packageName)?.let { runCatching { ctx.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
-                        if (n.sbn.notification.flags and Notification.FLAG_AUTO_CANCEL != 0) runCatching { NotifService.instance?.cancelNotification(n.key) }
-                        onClose()
-                    },
+                    onClick = { if (TopApps.usableActions(n.sbn.notification).isNotEmpty()) pick = n else openN(n) },
                 ))
             }
             if (hiddenAll > 0 || showHidden) add(Opt(stringResource(if (showHidden) R.string.nt_hide_hidden else R.string.nt_show_hidden, hiddenAll), "", removeIcon = if (showHidden) HIcons.eyeOff else HIcons.eye, onRemove = { val now = android.os.SystemClock.elapsedRealtime(); if (now - lastEye > 500L) { lastEye = now; showHidden = !showHidden } }, onClick = { val now = android.os.SystemClock.elapsedRealtime(); if (now - lastEye > 500L) { lastEye = now; showHidden = !showHidden } }))
         }
     }
-    ListDialog(stringResource(R.string.nt_title), opts, onClose, hint = if (connected) "" else stringResource(R.string.nt_hint))
+    val pk = pick
+    if (pk != null) {
+        val o2 = buildList {
+            add(Opt(stringResource(R.string.nt_act_open), "", onClick = { openN(pk) }))
+            TopApps.usableActions(pk.sbn.notification).forEach { a ->
+                add(Opt(a.title.toString(), "", onClick = { runCatching { a.actionIntent.send() }; pick = null; onClose() }))
+            }
+        }
+        ListDialog(pk.app, o2, { pick = null })
+    } else ListDialog(stringResource(R.string.nt_title), opts, onClose, hint = if (connected) "" else stringResource(R.string.nt_hint))
 }
 
 /**

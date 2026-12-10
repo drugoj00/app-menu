@@ -26,7 +26,7 @@ import java.util.Properties
  * Пароли хранятся только в зашифрованном виде (ключ Android Keystore, AES-GCM), в резервные копии и в журнал не попадают.
  */
 
-/** Файл в хранилище: имя, размер, время изменения (мс, 0 — неизвестно). */
+/** Файл в хранилище: имя, размер, время изменения (мс, 0 - неизвестно). */
 class BkFile(val name: String, val size: Long, val modified: Long)
 
 /** Хранилище копий: SMB, WebDAV или папка. Все операции блокирующие, вызываются только не из главного потока. */
@@ -38,7 +38,7 @@ interface BkStore {
     fun delete(name: String)
 }
 
-/** Одно назначение копий. [kind]: smb, dav, local (путь в памяти или на накопителе), saf (папка из системного выбора, [url] — её адрес). */
+/** Одно назначение копий. [kind]: smb, dav, local (путь в памяти или на накопителе), saf (папка из системного выбора, [url] - её адрес). */
 class BkTarget(
     val id: String, val kind: String, var name: String, var url: String, var user: String,
     var auto: Boolean = false, var sync: Boolean = false,
@@ -596,7 +596,7 @@ object BkEngine {
         }
     }
 
-    /** Сведения об общем файле для окна: устройство и время последней записи, null — файла нет. */
+    /** Сведения об общем файле для окна: устройство и время последней записи, null - файла нет. */
     fun remoteInfo(ctx: Context, t: BkTarget): Meta? = remoteMeta(store(ctx, t))
 
     private fun online(ctx: Context): Boolean = runCatching {

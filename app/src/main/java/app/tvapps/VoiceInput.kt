@@ -57,7 +57,7 @@ object Voice {
 
     fun isMicKey(code: Int) = code in keys || (customKey >= 0 && code == customKey)
 
-    /** Вызывается из dispatchKeyEvent активности: true — клавишу взяли. */
+    /** Вызывается из dispatchKeyEvent активности: true - клавишу взяли. */
     fun onKey(ctx: Context, ev: KeyEvent): Boolean {
         custom(ctx)
         if (capturing.value) {
@@ -91,7 +91,7 @@ object Voice {
         return v
     }
 
-    /** "" — ещё не выбирали (спросить), "system" — системное окно, иначе пакет/класс выбранной программы. */
+    /** "" - ещё не выбирали (спросить), "system" - системное окно, иначе пакет/класс выбранной программы. */
     fun saved(ctx: Context): String = ctx.getSharedPreferences("tvapps", Context.MODE_PRIVATE).getString(KEY, "") ?: ""
     fun save(ctx: Context, id: String) { ctx.getSharedPreferences("tvapps", Context.MODE_PRIVATE).edit().putString(KEY, id).apply() }
 

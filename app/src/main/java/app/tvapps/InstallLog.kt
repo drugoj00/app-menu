@@ -68,7 +68,7 @@ object InstallLog {
         return fallback
     }
 
-    /** Установленный сейчас код версии пакета; null — не установлен. */
+    /** Установленный сейчас код версии пакета; null - не установлен. */
     @Suppress("DEPRECATION")
     fun installedCode(ctx: Context, pkg: String): Long? = runCatching {
         val pi = ctx.packageManager.getPackageInfo(pkg, 0)

@@ -40,9 +40,9 @@ data class HItem(
     val showLabel: Boolean = false,
     /** тень сзади */
     val shadow: Boolean = false,
-    /** обводка: толщина, dp (0 — без обводки) */
+    /** обводка: толщина, dp (0 - без обводки) */
     val borderW: Int = 0,
-    /** цвет обводки ARGB; 0 — цвет программы (акцент темы) */
+    /** цвет обводки ARGB; 0 - цвет программы (акцент темы) */
     val borderC: Long = 0L,
     /** обводка видна только при наведении мыши и выборе пультом, а не всегда */
     val borderHover: Boolean = false,
@@ -58,7 +58,7 @@ data class HWidget(
     val borderW: Int = 0, val borderC: Long = 0L, val borderHover: Boolean = false,
     /** Android-виджет: компонент поставщика (пакет/класс). Номер виджета (ref) привязан к устройству и после восстановления копии недействителен, по компоненту виджет добавляется заново. */
     val prov: String = "",
-    /** Вид часов и погоды: JSON настроек (размеры, цвета, формат, цифры), пусто — прежний вид (см. WidgetStyle.kt). */
+    /** Вид часов и погоды: JSON настроек (размеры, цвета, формат, цифры), пусто - прежний вид (см. WidgetStyle.kt). */
     val style: String = "",
 )
 
@@ -215,10 +215,10 @@ private fun parseLayout(s: String): HLayout? = runCatching {
     } ?: emptyList()
     val rows = j.optJSONArray("rows")?.let { a -> (0 until a.length()).map { a.getJSONObject(it).toRow() } } ?: emptyList()
     // значки состояния, которых нет в сохранённом, добавляются в конец (новые версии)
-    val missing = STATUS_IDS.filter { id -> st.none { it.id == id } }.map { HStatus(it, it != "cclock", if (it == "cclock") 2 else 0) }
+    val missing = STATUS_IDS.filter { id -> st.none { it.id == id } }.map { HStatus(it, it != "cclock" && it != "vpn", if (it == "cclock") 2 else 0) }
     val ti = st.indexOfFirst { it.id == "date" }.let { if (it >= 0) it else st.indexOfFirst { x -> x.id == "time" } }
     val all = missing
-    // новые значки встают перед датой; колокольчик уведомлений — первым, слева от Bluetooth
+    // новые значки встают перед датой; колокольчик уведомлений - первым, слева от Bluetooth
     val newNotif = missing.filter { it.id == "notif" }
     val others = missing.filter { it.id != "notif" }
     val st1 = if (others.isEmpty()) st else if (ti >= 0) st.take(ti) + others + st.drop(ti) else st + others
@@ -230,14 +230,14 @@ private fun parseLayout(s: String): HLayout? = runCatching {
 }.getOrNull()
 
 // "cclock": «Часы по центру» (20.0): отдельный элемент со своими настройками; стоит по центру экрана намертво, в порядок строки не входит; по умолчанию выключен
-internal val STATUS_IDS = listOf("notif", "bt", "net", "usb", "gear", "date", "time", "cclock")
+internal val STATUS_IDS = listOf("notif", "bt", "net", "vpn", "usb", "gear", "date", "time", "cclock")
 
 object HomeStore {
     private lateinit var sp: SharedPreferences
     private lateinit var app: Context
     private var seq = 0
 
-    var layout by mutableStateOf(HLayout(HTop(true, STATUS_IDS.map { HStatus(it, it != "cclock", if (it == "cclock") 2 else 0) }), emptyList())); private set
+    var layout by mutableStateOf(HLayout(HTop(true, STATUS_IDS.map { HStatus(it, it != "cclock" && it != "vpn", if (it == "cclock") 2 else 0) }), emptyList())); private set
 
     fun setBg(b: HBg) = set(layout.copy(bg = b))
 
@@ -277,7 +277,7 @@ object HomeStore {
             sp.edit().putBoolean("recent_row_removed", true).apply()
             if (layout.rows.any { it.auto == "recent" }) set(layout.copy(rows = layout.rows.filter { it.auto != "recent" }))
         }
-        // 02.11.2026: порядок в конце полоски — шестерёнка, дата, часы (владелица); один раз переставляем в уже сохранённой раскладке
+        // 02.11.2026: порядок в конце полоски - шестерёнка, дата, часы (владелица); один раз переставляем в уже сохранённой раскладке
         if (!sp.getBoolean("status_order_v2", false)) {
             sp.edit().putBoolean("status_order_v2", true).apply()
             val st = layout.top.status
@@ -343,7 +343,7 @@ object HomeStore {
         val c = app
         sp.edit().putBoolean("wstyle_new_default", true).apply()
         return HLayout(
-            HTop(true, STATUS_IDS.map { HStatus(it, it != "cclock", if (it == "date") 3 else if (it == "cclock") 2 else 0) }),
+            HTop(true, STATUS_IDS.map { HStatus(it, it != "cclock" && it != "vpn", if (it == "date") 3 else if (it == "cclock") 2 else 0) }),
             listOf(
                 HRow(newId("r"), "", true, "widgets", size = 120, slots = listOf(HWidget("weather", n = 5), HWidget("clock", n = WStyle.presetN("clock", 1, 0), style = WStyle.preset("clock", 1).json()))),
             ),

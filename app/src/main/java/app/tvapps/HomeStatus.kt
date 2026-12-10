@@ -45,6 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.runtime.mutableLongStateOf
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.remember
@@ -75,7 +76,7 @@ import java.util.Date
 import java.util.Locale
 
 /** Что показывает значок состояния сейчас: рисунок или текст, и включён ли он. */
-internal data class SVal(val icon: ImageVector?, val text: String?, val on: Boolean, val day: String? = null, val l1: String? = null, val l2: String? = null)
+internal data class SVal(val icon: ImageVector?, val text: String?, val on: Boolean, val day: String? = null, val l1: String? = null, val l2: String? = null, val bmp: androidx.compose.ui.graphics.ImageBitmap? = null)
 
 private fun locale(): Locale = AppLoc.locale()
 
@@ -117,6 +118,25 @@ internal fun dateLine(opt: Int, now: Long, loc: Locale): String =
     dateTwoLines(opt, now, loc)?.let { it.first + ", " + it.second } ?: DFmt.format(datePattern(opt), loc, now).let { if (dateKind(opt) == 5) cap(it) else it }
 
 internal fun dateSample(opt: Int): String = dateLine(opt, System.currentTimeMillis(), locale())
+
+/** Включён ли VPN (любое подключение с транспортом VPN, в том числе OpenVPN): права не нужны, Android сам сообщает о сети. */
+@Suppress("DEPRECATION")
+internal fun vpnOn(ctx: Context): Boolean {
+    val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    // 1) основная сеть этого приложения идёт через VPN; 2) любая видимая сеть с транспортом VPN
+    val viaCaps = try {
+        val act = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) }?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+        act || cm.allNetworks.any { cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true }
+    } catch (e: Exception) { false }
+    if (viaCaps) return true
+    // 3) VPN, который не затрагивает это приложение (раздельное туннелирование): поднятый интерфейс tun, tap, ppp, wg
+    return try {
+        java.net.NetworkInterface.getNetworkInterfaces()?.toList().orEmpty().any { n ->
+            val nm = n.name.lowercase()
+            (nm.startsWith("tun") || nm.startsWith("tap") || nm.startsWith("ppp") || nm.startsWith("wg") || nm.startsWith("ipsec")) && n.isUp
+        }
+    } catch (e: Exception) { false }
+}
 
 internal fun bluetoothOn(ctx: Context): Boolean =
     runCatching { Settings.Global.getInt(ctx.contentResolver, "bluetooth_on", 0) == 1 }.getOrDefault(false)
@@ -163,9 +183,13 @@ internal fun withSmallSeconds(text: String, seconds: Boolean): androidx.compose.
         }
     }
 
-internal fun statusValue(ctx: Context, s: HStatus, now: Long): SVal = when (s.id) {
+internal fun statusValue(ctx: Context, s: HStatus, now: Long): SVal = if (TopApps.isApp(s.id)) TopApps.pkg(s.id).let { p ->
+    val bmp = TopApps.icon(ctx, p)
+    SVal(if (bmp == null) HIcons.apps else null, null, TopApps.run[p] != false, bmp = bmp)
+} else when (s.id) {
     "bt" -> bluetoothOn(ctx).let { SVal(if (it) HIcons.bt else HIcons.btOff, null, it) }
     "net" -> netKind(ctx).let { SVal(if (it == 2) HIcons.eth else if (it == 1) HIcons.wifi else if (it == 3) HIcons.mobile else HIcons.wifiOff, null, it != 0) }
+    "vpn" -> vpnOn(ctx).let { SVal(if (it) HIcons.vpn else HIcons.vpnOff, null, it) }
     "usb" -> externalMounted(ctx).let { SVal(HIcons.usb, null, it) }
     "time" -> SVal(null, DFmt.format(clockPattern(s.opt), locale(), now), true)
     // «Часы по центру»: секунды рисуются отдельно, под цифрами (маленькие, красные)
@@ -216,11 +240,13 @@ internal fun btToggle(ctx: Context) {
 }
 
 internal fun statusClick(ctx: Context, id: String) {
+    if (TopApps.isApp(id)) { TopUi.appAct.value = TopApps.pkg(id); return }
     val ok = when (id) {
         "bt" -> { btToggle(ctx); true }      // 24.11.2026 (владелица): нажатие включает и выключает Bluetooth, настройки открываются долгим нажатием
         "net" -> if (netKind(ctx) == 3) openSys(ctx, Settings.ACTION_DATA_ROAMING_SETTINGS, Settings.ACTION_WIRELESS_SETTINGS)
         else if (netKind(ctx) == 2) openSys(ctx, "android.settings.ETHERNET_SETTINGS", Settings.ACTION_WIRELESS_SETTINGS, Settings.ACTION_WIFI_SETTINGS)
         else openSys(ctx, Settings.ACTION_WIFI_SETTINGS, Settings.ACTION_WIRELESS_SETTINGS)
+        "vpn" -> openSys(ctx, "android.settings.VPN_SETTINGS", Settings.ACTION_WIRELESS_SETTINGS)
         "usb" -> openSys(ctx, Settings.ACTION_INTERNAL_STORAGE_SETTINGS, Settings.ACTION_MEMORY_CARD_SETTINGS)
         "gear" -> openSys(ctx, Settings.ACTION_SETTINGS)
         "notif" -> { TopUi.notifs.value = true; true }
@@ -230,8 +256,14 @@ internal fun statusClick(ctx: Context, id: String) {
 }
 
 @Composable
-internal fun statusName(id: String): String = stringResource(
-    when (id) { "notif" -> R.string.st_notif; "bt" -> R.string.st_bt; "net" -> R.string.st_net; "usb" -> R.string.st_usb; "time" -> R.string.st_time; "cclock" -> R.string.cclock_name; "gear" -> R.string.st_gear; else -> R.string.st_date },
+internal fun statusName(id: String): String {
+    if (TopApps.isApp(id)) { val c = LocalContext.current; return remember(id) { TopApps.label(c, TopApps.pkg(id)) } }
+    return statusName0(id)
+}
+
+@Composable
+private fun statusName0(id: String): String = stringResource(
+    when (id) { "notif" -> R.string.st_notif; "bt" -> R.string.st_bt; "net" -> R.string.st_net; "vpn" -> R.string.st_vpn; "usb" -> R.string.st_usb; "time" -> R.string.st_time; "cclock" -> R.string.cclock_name; "gear" -> R.string.st_gear; else -> R.string.st_date },
 )
 
 /**
@@ -383,7 +415,11 @@ internal fun HomeTopBar(
     // 15.1 (плавность): значки Bluetooth, сети и накопителя обращаются к системным службам (несколько вызовов Binder на значок); раньше они опрашивались
     // каждую секунду вместе с часами. Теперь только по tick (раз в несколько секунд и при возврате на экран), а время и дата пересчитываются каждую секунду.
     val tick = tickOf()
-    val sysVals = remember(tick, top) { vis.filter { it.id == "bt" || it.id == "net" || it.id == "usb" }.associate { it.id to statusValue(ctx, it, 0L) } }
+    // 26.0: значки программ (id "app:пакет"): состояние «работает» обновляется в фоне и пишется в TopApps.run
+    val appPkgs = vis.filter { TopApps.isApp(it.id) }.map { TopApps.pkg(it.id) }
+    val appRev = TopApps.rev.intValue
+    androidx.compose.runtime.LaunchedEffect(tick, appPkgs) { TopApps.refresh(ctx, appPkgs) }
+    val sysVals = remember(tick, top, appRev) { vis.filter { it.id == "bt" || it.id == "net" || it.id == "vpn" || it.id == "usb" || TopApps.isApp(it.id) }.associate { it.id to statusValue(ctx, it, 0L) } }
     val vals = remember(sysVals, now, top, Cfg.lang) { vis.associate { it.id to (sysVals[it.id] ?: statusValue(ctx, it, now)) } }
     val appIcon = remember { runCatching { ctx.packageManager.getApplicationIcon(ctx.packageName).toBitmap(128, 128).asImageBitmap() }.getOrNull() }
     // 20.0: сигнал каждый час, пока «Дом» на экране (кукушка, голос или «дон»); только в первые минуты нового часа, чтобы не звучать «задним числом»
@@ -416,7 +452,26 @@ internal fun HomeTopBar(
     val flow = if (plateOrder.isNotEmpty()) shown.filter { it !in plateSet } + "plate" else shown
     val tightId = { id: String -> id == "plate" || id in statusIds }
     val searchOpen = remember { androidx.compose.runtime.mutableStateOf(false) }
-    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().zIndex(5f)) {
+    val drag = remember { TopDragCtl() }
+    drag.onDrop = { id, target, after ->
+        // порядок хранится для всех элементов, в том числе скрытых: значок встаёт рядом с тем, на кого указали
+        val list = TopOrder.normalize(top).toMutableList()
+        if (list.remove(id)) {
+            val at = list.indexOf(target)
+            if (at >= 0) { list.add(if (after) at + 1 else at, id); HomeStore.updateTop { it.copy(order = list) } }
+        }
+    }
+    val barRoot = remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().zIndex(5f).onGloballyPositioned { barRoot.value = it.positionInRoot() }) {
+    // отметка места вставки при перетаскивании значка
+    val dragTarget = drag.target
+    val dnx = androidx.compose.ui.platform.LocalDensity.current
+    if (drag.id != null && dragTarget != null) drag.rects[dragTarget]?.let { r ->
+        val x = (if (drag.after) r.right else r.left) - barRoot.value.x
+        Box(Modifier.offset { androidx.compose.ui.unit.IntOffset((x - 2.dp.toPx()).toInt(), (r.top - barRoot.value.y).toInt()) }
+            .size(4.dp, with(dnx) { r.height.toDp() }).zIndex(10f)
+            .background(androidx.compose.ui.graphics.Color(0xFFF59E0B), androidx.compose.foundation.shape.RoundedCornerShape(2.dp)))
+    }
     // ширина полосы известна: подбираем зазоры и размер значков так, чтобы всё поместилось без наложения и обрезки
     val dn = androidx.compose.ui.platform.LocalDensity.current
     val boxWdp = maxWidth
@@ -438,7 +493,7 @@ internal fun HomeTopBar(
         val st = vis.map { s0 ->
             val v = vals[s0.id] ?: SVal(null, "", false)
             when {
-                v.icon != null -> box(if (big0) 36f else 26f, if (big0) 13f else 10f)
+                v.icon != null || v.bmp != null -> box(if (big0) 36f else 26f, if (big0) 13f else 10f)
                 v.l1 != null -> maxOf(tw(v.l1, if (big0) 19f else if (tv) 14f else 9f, 500), tw(v.l2.orEmpty(), if (big0) 19f else if (tv) 14f else 9f, 400)) + 24f
                 s0.id == "time" || s0.id == "cclock" -> {
                     val txt = v.text.orEmpty().map { if (it.isDigit()) '8' else it }.joinToString("")
@@ -493,6 +548,7 @@ internal fun HomeTopBar(
         val sc = scBase * k
                     val v = vals[s.id] ?: SVal(null, "", false)
                     HomeBox(
+                        topDrag = drag, topId = s.id,
                         shape = if (s.id == "cclock" && ClockFace.on(s.opt)) androidx.compose.foundation.shape.CircleShape else androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
                         moving = movingStatus == s.id, stepPx = 90f,
                         onMoveKey = { k -> onStatusMoveKey(s.id, k) }, onStep = { d -> onStatusStep(s.id, d) }, onMoveEnd = onStatusMoveEnd,
@@ -501,7 +557,8 @@ internal fun HomeTopBar(
                     ) {
                         // 12.0: цвет по выбору пользователя («Цвет значков строки состояния», полоска): Авто как раньше; выбранный цвет: тусклое состояние = тот же цвет с пониженной непрозрачностью
                         val c = IconColor.forced?.let { f -> if (v.on) f else f.copy(alpha = 0.5f) } ?: (if (v.on) t.text else t.hint)
-                        if (v.icon != null && s.id == "notif") BellWithCount(v.icon, c, (if (big) 36f else 26f).times(sc).dp, (if (big) 13f else 10f).times(sc).dp)
+                        if (v.bmp != null) AppBarIcon(v.bmp, v.on, (if (big) 36f else 26f).times(sc).dp, (if (big) 13f else 10f).times(sc).dp)
+                        else if (v.icon != null && s.id == "notif") BellWithCount(v.icon, c, (if (big) 36f else 26f).times(sc).dp, (if (big) 13f else 10f).times(sc).dp)
                         else if (v.icon != null) OutlinedIcon(v.icon, c, size = (if (big) 36f else 26f).times(sc).dp, pad = (if (big) 13f else 10f).times(sc).dp)
                         else if (v.l1 != null) Column(Modifier.padding(horizontal = (12f * sc).dp, vertical = (4f * sc).dp)) {
                             // на телефоне и планшете дата вдвое мельче, чем на ТВ
@@ -551,6 +608,7 @@ internal fun HomeTopBar(
     val renderItem: @Composable (String) -> Unit = { id ->
         if (TopOrder.isGap(id)) Spacer(Modifier.weight(1f))
         if (id == "menu") HomeBox(
+            topDrag = drag, topId = id,
             shape = androidx.compose.foundation.shape.RoundedCornerShape(barR(14.dp)), bg = if (id in plateSet) androidx.compose.ui.graphics.Color.Transparent else barBg(t.tile), edge = if (id in plateSet) androidx.compose.ui.graphics.Color.Transparent else barEdge(t.accent), moving = movingStatus == id, stepPx = 90f, onMoveKey = { k -> onStatusMoveKey(id, k) }, onStep = { d -> onStatusStep(id, d) }, onMoveEnd = onStatusMoveEnd, focusReq = menuReq,
             // долгое нажатие на кнопку меню - недавние (настройки верхней полоски: «Настройки экрана»)
             onClick = onMenu, onLong = { TopUi.recents.value = true },
@@ -560,11 +618,13 @@ internal fun HomeTopBar(
         }
         // название программы рядом с кнопкой меню (по выбору в настройках верхней строки; по умолчанию выключено)
         if (id == "recent") HomeBox(
+            topDrag = drag, topId = id,
             shape = androidx.compose.foundation.shape.RoundedCornerShape(barR(14.dp)), bg = if (id in plateSet) androidx.compose.ui.graphics.Color.Transparent else barBg(t.tile), edge = if (id in plateSet) androidx.compose.ui.graphics.Color.Transparent else barEdge(t.accent), moving = movingStatus == id, stepPx = 90f, onMoveKey = { k -> onStatusMoveKey(id, k) }, onStep = { d -> onStatusStep(id, d) }, onMoveEnd = onStatusMoveEnd,
             onClick = { if (movingStatus == id) onStatusMoveEnd() else TopUi.recents.value = true }, onLong = { onStatusLong(id) },
         ) { BarIcon(HIcons.recent, null, t.accent, (if (big) 34f else 26f).times(sc).dp, (if (big) 9f else 7f).times(sc).dp) }
         // кнопка «Док-панель» (по умолчанию включена, отключается в «Верхней полоске»): нажатие показывает док или переводит фокус в него, повторное скрывает; долгое: меню верхней полоски
         if (id == "dock") HomeBox(
+            topDrag = drag, topId = id,
             shape = androidx.compose.foundation.shape.RoundedCornerShape(barR(14.dp)), bg = if (id in plateSet) androidx.compose.ui.graphics.Color.Transparent else barBg(t.tile), edge = if (id in plateSet) androidx.compose.ui.graphics.Color.Transparent else barEdge(t.accent), moving = movingStatus == id, stepPx = 90f, onMoveKey = { k -> onStatusMoveKey(id, k) }, onStep = { d -> onStatusStep(id, d) }, onMoveEnd = onStatusMoveEnd,
             onClick = { if (!HomeDock.on(ctx)) { HomeDock.setOn(ctx, true); HomeDock.focusTick.intValue++ } else { HomeDock.focusedPkgs.clear(); HomeDock.setOn(ctx, false) } },
             onLong = { HomeDock.openSettings(ctx) },
@@ -574,6 +634,7 @@ internal fun HomeTopBar(
             val cleanScope = androidx.compose.runtime.rememberCoroutineScope()
             val cleanBusy = remember { booleanArrayOf(false) }
             HomeBox(
+                topDrag = drag, topId = id,
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(barR(14.dp)), bg = if (id in plateSet || !top.cleanPlate) androidx.compose.ui.graphics.Color.Transparent else barBg(t.tile), edge = if (id in plateSet || !top.cleanPlate) androidx.compose.ui.graphics.Color.Transparent else barEdge(t.accent), moving = movingStatus == id, stepPx = 90f, onMoveKey = { k -> onStatusMoveKey(id, k) }, onStep = { d -> onStatusStep(id, d) }, onMoveEnd = onStatusMoveEnd,
                 onClick = {
                     if (!cleanBusy[0]) {
@@ -586,15 +647,18 @@ internal fun HomeTopBar(
         }
         // 22.0 (Евгений): маленькая погода (сейчас) в верхней строке; город тот же, что у виджета погоды на «Доме»
         if (id == "wx") HomeBox(
+            topDrag = drag, topId = id,
             shape = androidx.compose.foundation.shape.RoundedCornerShape(barR(14.dp)), bg = androidx.compose.ui.graphics.Color.Transparent, edge = androidx.compose.ui.graphics.Color.Transparent, moving = movingStatus == id, stepPx = 90f, onMoveKey = { k -> onStatusMoveKey(id, k) }, onStep = { d -> onStatusStep(id, d) }, onMoveEnd = onStatusMoveEnd,
             onClick = { if (movingStatus == id) onStatusMoveEnd() else onStatusLong(id) }, onLong = { onStatusLong(id) },
         ) { TopWeather((if (big) 21f else 15f) * sc, (if (big) 10f else 8f) * sc) }
         if (id == "hdmi") HomeBox(
+            topDrag = drag, topId = id,
             shape = androidx.compose.foundation.shape.RoundedCornerShape(barR(14.dp)), bg = if (id in plateSet) androidx.compose.ui.graphics.Color.Transparent else barBg(t.tile), edge = if (id in plateSet) androidx.compose.ui.graphics.Color.Transparent else barEdge(t.accent), moving = movingStatus == id, stepPx = 90f, onMoveKey = { k -> onStatusMoveKey(id, k) }, onStep = { d -> onStatusStep(id, d) }, onMoveEnd = onStatusMoveEnd,
             onClick = { if (movingStatus == id) onStatusMoveEnd() else TopUi.hdmi.value = true }, onLong = { onStatusLong(id) },
         ) { BarIcon(HIcons.hdmi, null, t.accent, (if (big) 34f else 26f).times(sc).dp, (if (big) 9f else 7f).times(sc).dp) }
         // строка поиска занимает всё свободное место между кнопками слева и значками справа
         if (id == "search") if (searchIsIcon) HomeBox(
+            topDrag = drag, topId = id,
             shape = androidx.compose.foundation.shape.RoundedCornerShape(barR(14.dp)), bg = barBg(t.tile), edge = barEdge(t.accent),
             onClick = { onSearch("") }, onLong = { onStatusLong("search") },
         ) { BarIcon(HIcons.search, null, t.accent, (if (big) 34f else 26f).times(sc).dp, (if (big) 9f else 7f).times(sc).dp) }

@@ -25,7 +25,7 @@ object DirectGroup {
 
     fun supported(ctx: Context): Boolean = ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_WIFI_DIRECT)
 
-    /** Права, нужные для создания группы: до Android 12 включительно геолокация, с Android 13 — «Устройства поблизости». */
+    /** Права, нужные для создания группы: до Android 12 включительно геолокация, с Android 13 - «Устройства поблизости». */
     fun permissions(): Array<String> =
         if (Build.VERSION.SDK_INT >= 33) arrayOf("android.permission.NEARBY_WIFI_DEVICES")
         else arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION)
@@ -115,7 +115,7 @@ object DirectGroup {
     }
 }
 
-/** Маленький генератор QR-кодов (режим «байты», коррекция L, версии 1–6, маска 0): достаточно для строки подключения к Wi‑Fi. */
+/** Маленький генератор QR-кодов (режим «байты», коррекция L, версии 1-6, маска 0): достаточно для строки подключения к Wi‑Fi. */
 object Qr {
     private val capacityData = intArrayOf(0, 19, 34, 55, 80, 108, 136)       // байт данных по версиям
     private val eccPerBlock = intArrayOf(0, 7, 10, 15, 20, 26, 18)

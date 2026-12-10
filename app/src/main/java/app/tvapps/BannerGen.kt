@@ -195,7 +195,7 @@ object BannerGen {
         return out
     }
 
-    /** Создаёт и сохраняет баннер плитки; true — получилось. */
+    /** Создаёт и сохраняет баннер плитки; true - получилось. */
     fun apply(ctx: Context, rowId: String, item: HItem, e: Entry, style: Int, color: Int? = null): Boolean {
         val ok = runCatching { HomeImg.saveBitmap(ctx, item.id, make(ctx, e, style, color)) }.getOrDefault(false)
         if (ok) HomeStore.updateItem(rowId, item.id) { it.copy(img = true) }

@@ -38,7 +38,7 @@ private fun colorDot(argb: Int): androidx.compose.ui.graphics.ImageBitmap {
     return bm.asImageBitmap()
 }
 
-/** Цвета обводки плитки: 0 — цвет программы (акцент темы), дальше готовые цвета. */
+/** Цвета обводки плитки: 0 - цвет программы (акцент темы), дальше готовые цвета. */
 private val BORDER_COLORS = listOf(0L, 0xFFFFFFFFL, 0xFF000000L, 0xFFEF4444L, 0xFFF97316L, 0xFFFACC15L, 0xFF22C55EL, 0xFF06B6D4L, 0xFF3B82F6L, 0xFFA855F7L, 0xFFEC4899L)
 private val BORDER_NAMES = listOf(
     R.string.bd_c0, R.string.bd_c1, R.string.bd_c2, R.string.bd_c3, R.string.bd_c4, R.string.bd_c5,
@@ -106,6 +106,7 @@ internal fun HomeDialogs(
         is Dlg.WidgetCity -> HdWidgetCity(dlg, e)
         is Dlg.Status -> HdStatus(dlg, e)
         Dlg.Top -> HdTop(e)
+        Dlg.PickTopApp -> HdPickTopApp(e)
         Dlg.Order -> HdOrder(e)
         Dlg.Alarms -> AlarmsDialog(setDlg) { setDlg(Dlg.Order) }
         is Dlg.AlarmEdit -> AlarmEditDialog(dlg.id, setDlg)
@@ -134,8 +135,8 @@ private fun HdItemD(dlg: Dlg.ItemD, e: HdEnv) {
                 "menu" -> stringResource(R.string.home_all_btn); "settings" -> stringResource(R.string.settings); else -> ref
             }
             val opts = buildList {
-                add(Opt(stringResource(R.string.d_program_settings)) { openAppSettings() })      // настройки программы — первой строкой
-                add(Opt(stringResource(R.string.d_screen)) { setDlg(Dlg.Screen) })      // настройки «Дома» — второй
+                add(Opt(stringResource(R.string.d_program_settings)) { openAppSettings() })      // настройки программы - первой строкой
+                add(Opt(stringResource(R.string.d_screen)) { setDlg(Dlg.Screen) })      // настройки «Дома» - второй
                 if (!auto) {
                     add(Opt(stringResource(R.string.d_move)) { close(); startMove(dlg.itemId) })
                     add(Opt(stringResource(R.string.d_to_row)) { setDlg(Dlg.MoveToRow(dlg.itemId)) })
@@ -246,8 +247,8 @@ private fun HdRowD(dlg: Dlg.RowD, e: HdEnv) {
             val upd = { f: (HRow) -> HRow -> HomeStore.updateRow(row.id, f) }
             val autoNames = listOf("" to stringResource(R.string.auto_none), "fav" to stringResource(R.string.auto_fav), "recent" to stringResource(R.string.auto_recent), "hdmi" to stringResource(R.string.auto_hdmi), "new" to stringResource(R.string.auto_new))
             val opts = buildList {
-                add(Opt(stringResource(R.string.d_program_settings)) { openAppSettings() })      // настройки программы — первой строкой
-                add(Opt(stringResource(R.string.d_screen)) { setDlg(Dlg.Screen) })      // настройки «Дома» — второй
+                add(Opt(stringResource(R.string.d_program_settings)) { openAppSettings() })      // настройки программы - первой строкой
+                add(Opt(stringResource(R.string.d_screen)) { setDlg(Dlg.Screen) })      // настройки «Дома» - второй
                 add(Opt(stringResource(R.string.row_title), row.title, onClick = { setDlg(Dlg.Rename(row.id)) }))
                 add(Opt(stringResource(R.string.row_title_visible), onOff(row.showTitle, on, off), onClick = { upd { it.copy(showTitle = !it.showTitle) } }))
                 when (row.kind) {
@@ -523,8 +524,8 @@ private fun HdWidgetD(dlg: Dlg.WidgetD, e: HdEnv) {
                 colorDot(if (wci == 0) wAccent.toArgb() else BORDER_COLORS[wci].toInt())
             }
             val opts = buildList {
-                add(Opt(stringResource(R.string.d_program_settings)) { openAppSettings() })      // настройки программы — первой строкой
-                add(Opt(stringResource(R.string.d_screen)) { setDlg(Dlg.Screen) })      // настройки «Дома» — второй
+                add(Opt(stringResource(R.string.d_program_settings)) { openAppSettings() })      // настройки программы - первой строкой
+                add(Opt(stringResource(R.string.d_screen)) { setDlg(Dlg.Screen) })      // настройки «Дома» - второй
                 add(Opt(stringResource(R.string.wg_type), widgetName(w.type), onClick = { setDlg(Dlg.WidgetType(row.id, dlg.slot)) }))
                 // 16.11.2026: размер сразу под «Видом виджета» (был в конце списка и не виден без прокрутки). 15.11.2026: один понятный выбор размера (Маленький / Средний / Большой) вместо россыпи «высота строки», «масштаб шрифта», «ширина»: пресет задаёт
                 // высоту строки и масштаб шрифта всех виджетов строки разом; прежние значения не меняются, если не нажимать (если числа не совпали с пресетом, написано «Свой»);
@@ -792,7 +793,8 @@ private fun HdStatus(dlg: Dlg.Status, e: HdEnv) {
                 }
                 if (s.id == "date") add(Opt(stringResource(R.string.st_date_fmt), dateSample(s.opt), onClick = { HomeStore.updateStatus(s.id) { it.copy(opt = dateNext(it.opt)) } }))
                 if (s.id == "date") add(Opt(stringResource(R.string.date_year), onOff(dateYear(s.opt), on, off), onClick = { HomeStore.updateStatus(s.id) { it.copy(opt = (it.opt and 24.inv()) or (if (dateYear(it.opt)) 16 else 8)) } }))
-                add(Opt(stringResource(R.string.st_open)) { close(); if (s.id == "bt") openBluetoothSettings(ctx) else statusClick(ctx, s.id) })
+                if (!TopApps.isApp(s.id)) add(Opt(stringResource(R.string.st_open)) { close(); if (s.id == "bt") openBluetoothSettings(ctx) else statusClick(ctx, s.id) })
+                if (TopApps.isApp(s.id)) add(Opt(stringResource(R.string.st_app_remove)) { TopApps.remove(TopApps.pkg(s.id)); close() })
                 add(Opt(stringResource(R.string.st_hide)) { HomeStore.updateStatus(s.id) { it.copy(visible = false) }; close() })
             }
             ListDialog(statusName(s.id), opts, close, footer = updatesFooter)
@@ -840,6 +842,7 @@ private fun HdTop(e: HdEnv) {
         top.status.forEach { s ->
             add(Opt(statusName(s.id), onOff(s.visible, stringResource(R.string.top_shown), stringResource(R.string.top_hidden)), onClick = { HomeStore.updateStatus(s.id) { it.copy(visible = !it.visible) } }))
         }
+        add(Opt(stringResource(R.string.top_app_add), "", onClick = { setDlg(Dlg.PickTopApp) }))      // 26.0: значки любых программ
         // --- вид строки
         add(Opt(stringResource(R.string.top_h_look), header = true))
         add(Opt(stringResource(R.string.top_big), onOff(top.big, on, off), onClick = { HomeStore.updateTop { it.copy(big = !it.big) } }))
@@ -945,7 +948,7 @@ private fun HdBannerStyle(dlg: Dlg.BannerStyle, e: HdEnv) {
             ListDialog(stringResource(R.string.bn_pick), opts, back)
 
 
-        // предложение: у приложений на «Доме» нет баннера — создать красивые
+        // предложение: у приложений на «Доме» нет баннера - создать красивые
 }
 
 @Composable
@@ -1317,3 +1320,16 @@ private fun flyName(kind: Int): Int = when (kind) {
 
 /** Следующее из того, что может летать, по кругу. */
 private fun flyNext(kind: Int): Int = if (kind + 1 < Flyers.KINDS) kind + 1 else Flyers.MONEY
+
+/** 26.0: выбор программ для значков в верхней строке: нажатие добавляет или убирает значок, галочка у уже добавленных. */
+@Composable
+private fun HdPickTopApp(e: HdEnv) {
+    val apps = e.apps
+    val have = HomeStore.layout.top.status.filter { TopApps.isApp(it.id) }.map { TopApps.pkg(it.id) }.toSet()
+    val opts = apps.sortedBy { it.label.lowercase() }.map { en ->
+        Opt(en.label, if (en.pkg in have) "✓" else "", icon = en.bmp ?: runCatching { en.icon.toBitmap(64, 64).asImageBitmap() }.getOrNull(), onClick = {
+            if (en.pkg in have) TopApps.remove(en.pkg) else TopApps.add(en.pkg)
+        })
+    }
+    ListDialog(stringResource(R.string.top_app_pick), opts, { e.setDlg(Dlg.Top) })
+}

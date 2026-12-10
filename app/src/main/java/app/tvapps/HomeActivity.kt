@@ -587,6 +587,7 @@ private fun HomeScreen(tick: Int, again: Int) {
             val topOnScreen = rememberOnScreen()
             if (topOnScreen && TopUi.recents.value) RecentsDialog(apps, openApp) { TopUi.recents.value = false }
             if (topOnScreen && TopUi.notifs.value) NotificationsDialog { TopUi.notifs.value = false }
+            TopUi.appAct.value?.let { p -> if (topOnScreen) AppActionDialog(p) { TopUi.appAct.value = null } }
             if (topOnScreen && TopUi.hdmi.value) HdmiDialog { TopUi.hdmi.value = false }
             // 25.0: из «Настроек программы» (Главный экран, Верхняя строка) сразу открывается окно верхней строки
             LaunchedEffect(TopUi.openTop.value) { if (TopUi.openTop.value) { TopUi.openTop.value = false; dlg = Dlg.Top } }

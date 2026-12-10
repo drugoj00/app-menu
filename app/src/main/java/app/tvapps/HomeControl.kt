@@ -218,7 +218,7 @@ object HomeControl {
     /** Запоминает, что программа сейчас главный экран по умолчанию (дешёвая проверка при запуске окон). */
     fun notePinned(ctx: Context) { runCatching { if (aliasEnabled(ctx) && currentHome(ctx) == ctx.packageName) Cfg.setHomePinned(true) } }
 
-    /** Результат: пустая строка — всё хорошо, иначе причина отказа (для сообщения). */
+    /** Результат: пустая строка - всё хорошо, иначе причина отказа (для сообщения). */
     suspend fun hardOn(ctx: Context): String {
         if (!Integrity.safe(ctx)) return "integrity"
         if (!Adb.isConnected) return "no_adb"

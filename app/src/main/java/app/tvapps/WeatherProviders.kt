@@ -107,7 +107,7 @@ internal object WxProviders {
         return t + 0.33 * e - 0.70 * windMs - 4.00
     }
 
-    /** Восход и закат (алгоритм NOAA), «ЧЧ:ММ» по часовому поясу места; null — полярный день или ночь. */
+    /** Восход и закат (алгоритм NOAA), «ЧЧ:ММ» по часовому поясу места; null - полярный день или ночь. */
     private fun sunTimes(lat: Double, lon: Double, zone: TimeZone, at: Long): Pair<String, String>? {
         val cal = Calendar.getInstance(zone); cal.timeInMillis = at
         val n = cal.get(Calendar.DAY_OF_YEAR)
