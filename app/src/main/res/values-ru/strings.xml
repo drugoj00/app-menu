@@ -422,6 +422,7 @@
     <string name="st_bt">Bluetooth</string>
     <string name="st_net">Сеть</string>
     <string name="st_usb">Внешний накопитель</string>
+    <string name="st_vpn">VPN (ключик)</string>
     <string name="st_time">Время</string>
     <string name="st_date">Дата</string>
     <string name="st_date_fmt">Формат даты</string>
@@ -1340,4 +1341,11 @@
     <string name="nt_show_hidden">Показать скрытые (%1$d)</string>
     <string name="nt_hide_hidden">Не показывать скрытые</string>
     <string name="backup_here_done2">Сохранено: %1$s (в папке программы и в «Загрузках»)</string>
+    <string name="nt_act_open">Открыть</string>
+    <string name="st_app_open">Открыть</string>
+    <string name="st_app_start">Запустить</string>
+    <string name="st_app_remove">Убрать значок</string>
+    <string name="top_app_add">Добавить значок приложения...</string>
+    <string name="top_app_pick">Значки приложений в строке</string>
+    <string name="app_stop_need_adb">Остановить можно при включённом ADB или root</string>
 </resources>
