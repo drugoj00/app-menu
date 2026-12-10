@@ -422,6 +422,7 @@
     <string name="st_bt">Bluetooth</string>
     <string name="st_net">Network</string>
     <string name="st_usb">External storage</string>
+    <string name="st_vpn">VPN</string>
     <string name="st_time">Time</string>
     <string name="st_date">Date</string>
     <string name="st_date_fmt">Date format</string>
@@ -1340,4 +1341,11 @@
     <string name="nt_show_hidden">Show hidden (%1$d)</string>
     <string name="nt_hide_hidden">Do not show hidden</string>
     <string name="backup_here_done2">Saved: %1$s (in the program folder and in Downloads)</string>
+    <string name="nt_act_open">Open</string>
+    <string name="st_app_open">Open</string>
+    <string name="st_app_start">Start</string>
+    <string name="st_app_remove">Remove icon</string>
+    <string name="top_app_add">Add an app icon...</string>
+    <string name="top_app_pick">App icons in the top bar</string>
+    <string name="app_stop_need_adb">Stopping needs ADB or root</string>
 </resources>
