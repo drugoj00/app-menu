@@ -422,6 +422,7 @@
     <string name="st_bt">Bluetooth</string>
     <string name="st_net">Мережа</string>
     <string name="st_usb">Зовнішній накопичувач</string>
+    <string name="st_vpn">VPN (ключик)</string>
     <string name="st_time">Час</string>
     <string name="st_date">Дата</string>
     <string name="st_date_fmt">Формат дати</string>
@@ -1340,4 +1341,11 @@
     <string name="nt_show_hidden">Показати приховані (%1$d)</string>
     <string name="nt_hide_hidden">Не показувати приховані</string>
     <string name="backup_here_done2">Збережено: %1$s (у теці програми і в «Завантаженнях»)</string>
+    <string name="nt_act_open">Відкрити</string>
+    <string name="st_app_open">Відкрити</string>
+    <string name="st_app_start">Запустити</string>
+    <string name="st_app_remove">Прибрати значок</string>
+    <string name="top_app_add">Додати значок застосунку...</string>
+    <string name="top_app_pick">Значки застосунків у рядку</string>
+    <string name="app_stop_need_adb">Зупинити можна за ввімкненого ADB або root</string>
 </resources>
