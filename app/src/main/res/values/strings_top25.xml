@@ -10,7 +10,7 @@
     <string name="top_search_kind">How to show search</string>
     <string name="tk_field">Field</string>
     <string name="tk_icon">Icon</string>
-    <string name="tk_mic">Mic only</string>
+    <string name="tk_mic">Mic</string>
     <string name="top_order_open">Order and empty spaces...</string>
     <string name="top_order_title">Order of items</string>
     <string name="top_hub">Top bar...</string>
