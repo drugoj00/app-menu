@@ -16,7 +16,7 @@ App Menu replaces the stock app list with a big grid made for a remote and for t
 
 **Version 27.0.** [AppMenu-27.0.apk](https://github.com/drugoj00/app-menu/releases/latest/download/AppMenu-27.0.apk) · [Releases](https://github.com/drugoj00/app-menu/releases)
 
-SHA-256: `8597fe66de4ec796058c6faa3a612f6a7a057b725bb5168303d8180266048135`
+SHA-256: `63d7bf7c8956c3156d02dd915195cc6b603ff582932f03f56663900d8c011f51`
 
 ## What's new in 27.0
 
