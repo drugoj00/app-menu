@@ -14,7 +14,7 @@ android {
         applicationId = "app.tvapps"
         minSdk = 23
         targetSdk = 34
-        versionCode = 91
+        versionCode = 92
         versionName = "27.0"
         // ABI НЕ ограничиваем (слово владелицы 06.11): программа должна ставиться на всё, куда ставилась раньше, в том числе на x86-приставки
         // системные строки библиотек (material/compose/activity) только на трёх языках программы
