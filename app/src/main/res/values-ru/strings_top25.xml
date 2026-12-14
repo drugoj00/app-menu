@@ -10,7 +10,7 @@
     <string name="top_search_kind">Как показывать поиск</string>
     <string name="tk_field">Поле</string>
     <string name="tk_icon">Значок</string>
-    <string name="tk_mic">Только микрофон</string>
+    <string name="tk_mic">Микрофон</string>
     <string name="top_order_open">Порядок и пустые места...</string>
     <string name="top_order_title">Порядок элементов</string>
     <string name="top_hub">Верхняя строка...</string>
