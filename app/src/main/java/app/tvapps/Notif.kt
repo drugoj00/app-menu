@@ -306,7 +306,18 @@ object TopMode {
         // отладочная сборка: файл files/dbg_notv выдаёт эмулятор ТВ за телефон (проверка портрета без телефона); в выпуске BuildConfig.DEBUG = false
         !(BuildConfig.DEBUG && java.io.File(ctx.filesDir, "dbg_notv").exists()) && ((ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_TYPE_MASK) == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION ||
             ctx.packageManager.hasSystemFeature("android.software.leanback"))
-    fun visible(ctx: Context): Boolean = when (get(ctx)) { 1 -> true; 2 -> false; else -> isTv(ctx) }
+    fun visible(ctx: Context): Boolean = when (get(ctx)) { 1 -> true; 2 -> false; else -> isTv(ctx) || onlyHome(ctx) }
+
+    /**
+     * 27.0 (Евгений, прошивка на Allwinner H3: «после вайпа верхнего меню нет»): часть прошивок не называет себя телевизором. Там, где
+     * программа вшита в систему и другого главного экрана нет, или нет сенсорного экрана, верхняя строка тоже показывается сама.
+     * Спрашивается один раз за запуск: проверка идёт по списку пакетов.
+     */
+    private var only: Boolean? = null
+    private fun onlyHome(ctx: Context): Boolean = only ?: (runCatching {
+        !ctx.packageManager.hasSystemFeature("android.hardware.touchscreen") ||
+            ((ctx.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0 && HomeControl.otherHomePackages(ctx).isEmpty())
+    }.getOrDefault(false)).also { only = it }
 }
 
 /**

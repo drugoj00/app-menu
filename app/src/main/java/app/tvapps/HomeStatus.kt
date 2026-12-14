@@ -643,7 +643,7 @@ internal fun HomeTopBar(
                     }
                 },
                 onLong = { onStatusLong(id) },
-            ) { BarIcon(HIcons.memory, ctx.getString(R.string.mem_clean), t.accent, (if (big) 34f else 26f).times(sc).dp, (if (big) 9f else 7f).times(sc).dp) }
+            ) { BarIcon(HIcons.broom, ctx.getString(R.string.mem_clean), t.accent, (if (big) 34f else 26f).times(sc).dp, (if (big) 9f else 7f).times(sc).dp) }
         }
         // 22.0 (Евгений): маленькая погода (сейчас) в верхней строке; город тот же, что у виджета погоды на «Доме»
         if (id == "wx") HomeBox(
@@ -809,9 +809,9 @@ internal fun BarIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, desc
     // 12.0: при выбранном цвете значок, теряющийся на плашке (или на фоне при виде «Без фона»), получает контур противоположной яркости
     val ol = barForcedOutline(tint)
     if (Cfg.barFill == "none") {
-        // только тёмная тень (белого контура вокруг значков нет ни на какой картинке), кроме выбранного цвета, которому может понадобиться светлый контур
-        val o = ol ?: androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.75f)
-        OutlinedIcon(icon, tint, size, pad, o)
+        // 27.0 (Евгений: «у поиска и очистки памяти чёрный контур, сделай в одном стиле со всеми значками»): тот же контур, что у значков
+        // состояния (настройка «Контур значков» и яркость фона); раньше здесь всегда был свой плотный чёрный
+        OutlinedIcon(icon, tint, size, pad, ol)
     } else if (ol != null) OutlinedIcon(icon, tint, size, pad, ol)
     else Icon(icon, desc, tint = tint, modifier = Modifier.padding(pad).size(size))
 }

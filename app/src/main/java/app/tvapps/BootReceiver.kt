@@ -14,6 +14,7 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val app = ctx.applicationContext
         Cfg.init(app)
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED) HomeControl.enableIfOnlyHome(app)   // прошивка без других лаунчеров (после сброса)
         runCatching { Alarms.rearmAll(app) }      // будильники заново после включения, обновления программы, смены времени и часового пояса
         // автозапуск приложений (Autostart.kt): по загрузке и быстрой загрузке; список и «Вкл» берутся из настроек, по умолчанию выключено
         if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == "android.intent.action.QUICKBOOT_POWERON" || intent.action == "com.htc.intent.action.QUICKBOOT_POWERON") {

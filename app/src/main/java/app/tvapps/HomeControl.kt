@@ -53,6 +53,20 @@ object HomeControl {
         )
     }
 
+    /**
+     * Программа вшита в прошивку и других главных экранов на устройстве нет: после сброса (wipe /data) HomeAlias снова
+     * выключен, и приставка висит на заставке FallbackHome («no home»). Тогда включаем его сами.
+     * У обычной установки и там, где есть другой лаунчер, ничего не меняется.
+     */
+    fun enableIfOnlyHome(ctx: Context) {
+        runCatching {
+            val system = (ctx.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
+            if (!system || aliasEnabled(ctx) || otherHomePackages(ctx).isNotEmpty()) return
+            setAlias(ctx, true)
+            Log.i("TVApps", "других главных экранов нет, программа системная: HomeAlias включён")
+        }
+    }
+
     private suspend fun setDefault(ctx: Context): Boolean = setHomeCmd("${ctx.packageName}/$ALIAS")
 
     /** Назначает главный экран: сначала «cmd package», а если не вышло (Android 7 и некоторые прошивки), запасной «pm set-home-activity». Результат пишется в журнал. */

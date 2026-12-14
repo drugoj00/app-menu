@@ -285,7 +285,7 @@ private fun BarFillPreview() {
             Box(Modifier.weight(1f).fillMaxHeight().background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFFA9C9E8), Color(0xFFF3EAD0)))))
         }
         Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            listOf(HIcons.apps, HIcons.recent, HIcons.memory, HIcons.search).forEach { ic ->
+            listOf(HIcons.apps, HIcons.recent, HIcons.broom, HIcons.search).forEach { ic ->
                 Box(Modifier.clip(shape).background(barBg(t.tile)).border(1.5.dp, barEdge(t.accent), shape), contentAlignment = Alignment.Center) {
                     BarIcon(ic, null, t.accent, 24.dp, 8.dp)
                 }

@@ -1153,7 +1153,7 @@ private fun AllApps(tick: Int, asHome: Boolean, onFullscreenChanged: () -> Unit)
                 Toast.makeText(ctx, ctx.getString(R.string.reset_icons_done), Toast.LENGTH_SHORT).show()
             }
             HeaderTextButton(
-                stringResource(R.string.mem_clean), icon = IconMemory,
+                stringResource(R.string.mem_clean), icon = HIcons.broom,
                 onLong = { Toast.makeText(ctx, ctx.getString(R.string.mem_clean_tip), Toast.LENGTH_LONG).show() },
             ) {
                 if (!memBusy) {
