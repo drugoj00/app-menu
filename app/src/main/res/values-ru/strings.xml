@@ -1348,4 +1348,6 @@
     <string name="top_app_add">Добавить значок приложения...</string>
     <string name="top_app_pick">Значки приложений в строке</string>
     <string name="app_stop_need_adb">Остановить можно при включённом ADB или root</string>
+    <string name="num_badges_title">Числа уведомлений на значках</string>
+    <string name="num_badges_hint">Красная цифра у значка программы показывает, сколько у неё уведомлений (в «Меню» и на «Доме»; 99 и больше: «99+»). Нужен доступ к уведомлениям. Программы, скрытые в окне «Уведомления», без цифры.</string>
 </resources>
