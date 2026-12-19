@@ -258,7 +258,7 @@
     <string name="sv_d_control_sub">With it the program grants permissions and reads the last-activity time by itself</string>
     <string name="sv_log_sub">When shown and hidden, why not shown, sensor restores</string>
     <string name="sv_log_copy">Copy log</string>
-    <string name="sv_access_desc">Detects presses and the open app to know when the screen is idle; does not read screen content</string>
+    <string name="sv_access_desc">Detects presses and the open app to know when the screen is idle; does not read screen content Also opens Home when you turn on “Home button”.</string>
     <string name="sv_w_auto_fail">No ADB or root connection: grant it by hand (the command is in the description)</string>
     <string name="wsrc_title">Weather source</string>
     <string name="wsrc_auto">Auto (in turn)</string>
