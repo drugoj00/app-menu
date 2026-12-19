@@ -70,6 +70,7 @@ object Cfg {
     var homeAllGlass by androidx.compose.runtime.mutableStateOf("mid"); private set
     /** Новые установленные приложения сами попадают на «Дом» (строка «Новые приложения»). */
     var homeAutoAdd by mutableStateOf(true); private set
+    var numBadges by mutableStateOf(true); private set      // 29.0: красные числа уведомлений на значках программ
     /** 26.11.2026 (st0p0r на 4PDA): при запуске программы значком открывать «Дом», а не «Приложения» */
     var startHome by mutableStateOf(false); private set
     /** 26.11.2026 (владелица): программы, уведомления которых скрыты в окне и в цифре колокольчика (глазок справа у строки); показать скрытые можно в самом окне */
@@ -250,6 +251,7 @@ object Cfg {
         returnTo = sp.getString("return_to", "menu") ?: "menu"
         homeModule = sp.getBoolean("home_module", true)
         homeAutoAdd = sp.getBoolean("home_auto_add", true)
+        numBadges = sp.getBoolean("num_badges", true)
         startHome = sp.getBoolean("start_home", false)
         notifHidden = sp.getStringSet("notif_hidden", emptySet()).orEmpty().toSet()
         menuModule = sp.getBoolean("menu_module", true)
@@ -315,6 +317,7 @@ object Cfg {
     val menuOff: Boolean get() = !menuModule && homeModule
     fun toggleNotifHidden(pkg: String) { notifHidden = if (pkg in notifHidden) notifHidden - pkg else notifHidden + pkg; sp.edit().putStringSet("notif_hidden", notifHidden).apply(); runCatching { NotifService.refreshBadgeNow() } }
     fun changeStartHome(v: Boolean) { startHome = v; sp.edit().putBoolean("start_home", v).apply() }
+    fun changeNumBadges(v: Boolean) { numBadges = v; sp.edit().putBoolean("num_badges", v).apply(); for (r in NotifService.listeners) runCatching { r.run() } }
     fun changeHomeAutoAdd(v: Boolean) { homeAutoAdd = v; sp.edit().putBoolean("home_auto_add", v).apply() }
     fun changeHomeModule(v: Boolean) { homeModule = v; sp.edit().putBoolean("home_module", v).apply() }
     fun changeWeatherCity(v: String) { weatherCity = v.trim(); sp.edit().putString("weather_city", weatherCity).apply() }

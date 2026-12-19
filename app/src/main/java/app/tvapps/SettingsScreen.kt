@@ -1206,6 +1206,7 @@ fun SettingsScreen(apps: List<Entry>, onBack: () -> Unit, onFullscreenChanged: (
                         Options(listOf(false to stringResource(R.string.hidden_hide), true to stringResource(R.string.hidden_show)), Cfg.showHidden) { Cfg.changeShowHidden(it) }
                         ActionRow(HIcons.eyeOff, stringResource(R.string.hidden_list) + " (" + Cfg.hidden.size + ")", stringResource(R.string.hidden_list_h)) { sub = "hidden" }
                     } }
+                    if (rvl.next(1)) { SwitchRow(stringResource(R.string.num_badges_title), Cfg.numBadges, listOf(stringResource(R.string.num_badges_hint))) { Cfg.changeNumBadges(it) } }
                     }
                     if (rvl.next(1)) { BlockHead("mn_d", stringResource(R.string.blk_mn_d), openBlk, query.isNotBlank()) }
                     if ("mn_d" in openBlk || query.isNotBlank()) {

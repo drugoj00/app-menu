@@ -525,8 +525,9 @@ private fun HomeAppTile(
         zoomOnFocus = true,
     ) {
         Column(Modifier.width(maxOf(wDp, tileMinW(row.size.toFloat()) * scale).dp).padding(2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(wDp.dp, sizeDp.dp)) {
             Box(
-                Modifier.size(wDp.dp, sizeDp.dp).then(if (item.shadow) Modifier.shadow(10.dp, shape) else Modifier)
+                Modifier.fillMaxSize().then(if (item.shadow) Modifier.shadow(10.dp, shape) else Modifier)
                     .clip(shape).background(if (card) t.tile else Color.Transparent)
                     .then(if (item.borderW > 0 && !item.borderHover) Modifier.border(item.borderW.dp, if (item.borderC == 0L) t.accent else Color(item.borderC.toInt()), shape) else Modifier),
                 contentAlignment = Alignment.Center,
@@ -546,6 +547,9 @@ private fun HomeAppTile(
                     iconBmp != null -> Image(iconBmp, null, Modifier.fillMaxSize(0.9f), contentScale = ContentScale.Fit)
                     else -> Icon(vec, null, tint = t.accent, modifier = Modifier.size((sizeDp * 0.55f).dp))
                 }
+            }
+            // 29.0: число уведомлений программы (красная таблетка в правом верхнем углу плитки)
+            if (item.kind == "app") NumBadgeView(el.entry?.takeIf { !it.isFolder }?.pkg, (sizeDp * 0.30f).coerceIn(14f, 24f).dp, Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp))
             }
             if (showLabel) {
                 // слово не должно рваться посреди: если перенос пришёлся внутрь слова, шрифт уменьшается (не меньше 9 sp)

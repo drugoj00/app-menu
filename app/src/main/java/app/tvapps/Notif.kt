@@ -68,6 +68,15 @@ class NotifService : NotificationListenerService() {
          */
         val badge = androidx.compose.runtime.mutableIntStateOf(0)
 
+        /**
+         * 29.0: число уведомлений по каждой программе (красная цифра у значка в «Меню» и на «Доме»). Тот же фильтр, что у колокольчика
+         * (без наших, без «сводок» групп, без программ, скрытых в окне «Уведомления»). Наблюдаемое: Compose читает его прямо в композиции,
+         * а плитки «Меню» (обычные View) подписываются через [listeners].
+         */
+        val counts = androidx.compose.runtime.mutableStateOf<Map<String, Int>>(emptyMap())
+        val listeners = java.util.concurrent.CopyOnWriteArraySet<Runnable>()
+        fun countOf(pkg: String): Int = if (Cfg.numBadges) (counts.value[pkg] ?: 0) else 0
+
         @Volatile private var lastRebind = 0L
 
         /** Пересчитать цифру колокольчика сразу (после «Очистить все»). */
@@ -133,8 +142,12 @@ class NotifService : NotificationListenerService() {
     /** Пересчитывает число для колокольчика по текущему списку (главный поток). */
     fun refreshBadgePublic() = refreshBadge()
     private fun refreshBadge() {
-        val n = runCatching { list(this).size }.getOrDefault(0)
+        val l = runCatching { list(this) }.getOrDefault(emptyList())
+        val n = l.size
         if (badge.intValue != n) badge.intValue = n
+        val m = HashMap<String, Int>()
+        for (s in l) m[s.packageName] = (m[s.packageName] ?: 0) + 1
+        if (m != counts.value) { counts.value = m; for (r in listeners) runCatching { r.run() } }
     }
 
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
@@ -151,7 +164,7 @@ class NotifService : NotificationListenerService() {
     }
 
     override fun onListenerConnected() { instance = this; refreshBadge(); HomeStore.init(applicationContext); if (WatchRecorder.on) WatchRecorder.start(applicationContext) }
-    override fun onListenerDisconnected() { WatchRecorder.stop(applicationContext); if (instance === this) instance = null; main.removeCallbacksAndMessages(null); badgePending = false; badge.intValue = 0 }
+    override fun onListenerDisconnected() { WatchRecorder.stop(applicationContext); if (instance === this) instance = null; main.removeCallbacksAndMessages(null); badgePending = false; badge.intValue = 0; if (counts.value.isNotEmpty()) { counts.value = emptyMap(); for (r in listeners) runCatching { r.run() } } }
     override fun onNotificationPosted(sbn: StatusBarNotification?) { scheduleBadge() }
     override fun onNotificationRemoved(sbn: StatusBarNotification?) { scheduleBadge() }
 }

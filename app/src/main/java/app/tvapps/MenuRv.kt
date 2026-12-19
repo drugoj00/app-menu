@@ -464,6 +464,20 @@ internal class TileView(ctx: Context, private val host: MenuRvView) : View(ctx) 
 
     override fun hasOverlappingRendering() = false
 
+    // 29.0: число уведомлений у значка; плитка подписана на изменения, пока она на экране
+    private val numListener = Runnable { invalidate() }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); NotifService.listeners.add(numListener) }
+    override fun onDetachedFromWindow() { NotifService.listeners.remove(numListener); super.onDetachedFromWindow() }
+
+    /** Красное число в правом верхнем углу значка (в пределах плитки, чтобы не обрезалось). */
+    private fun drawNum(c: Canvas, pp: MenuRvParams, e: Entry, right: Float, top: Float, plate: Float) {
+        if (e.isFolder) return
+        val n = NotifService.countOf(e.pkg)
+        if (n <= 0) return
+        val h = maxOf(14f * pp.density, plate * 0.30f).coerceAtMost(26f * pp.density)
+        NumBadge.draw(c, right, top, h, n)
+    }
+
     fun bind(e: Entry, params: MenuRvParams, h: MenuRvView) {
         entry = e; p = params
         bmp = bitmapOf(e)
@@ -576,7 +590,9 @@ internal class TileView(ctx: Context, private val host: MenuRvView) : View(ctx) 
 
     private fun drawGrid(c: Canvas, pp: MenuRvParams, e: Entry, w: Float) {
         val pad = pp.tilePad
-        drawPlate(c, pp, pad + Math.round(((w - 2 * pad) - pp.plate) / 2f).toFloat(), pad, pp.plate)
+        val pl = pad + Math.round(((w - 2 * pad) - pp.plate) / 2f).toFloat()
+        drawPlate(c, pp, pl, pad, pp.plate)
+        drawNum(c, pp, e, minOf(pl + pp.plate + 2f * pp.density, w - 1f), maxOf(pad - 2f * pp.density, 1f), pp.plate)
         val spec = pp.labelSpec
         if (pp.showLabels && spec != null) {
             val ll = LabelCache.get(e.label, spec)
@@ -593,6 +609,7 @@ internal class TileView(ctx: Context, private val host: MenuRvView) : View(ctx) 
         val pad = pp.tilePad
         val s = pp.listIcon
         drawPlate(c, pp, pad, (h - s) / 2f, s)
+        drawNum(c, pp, e, pad + s + 2f * pp.density, maxOf((h - s) / 2f - 2f * pp.density, 1f), s)
         val tp = textPaint ?: TextPaint(Paint.ANTI_ALIAS_FLAG).also { textPaint = it }
         val x = pad + s + 14f * pp.density
         val maxW = w - x - pad
