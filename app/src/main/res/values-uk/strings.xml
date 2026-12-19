@@ -1348,4 +1348,6 @@
     <string name="top_app_add">Додати значок застосунку...</string>
     <string name="top_app_pick">Значки застосунків у рядку</string>
     <string name="app_stop_need_adb">Зупинити можна за ввімкненого ADB або root</string>
+    <string name="num_badges_title">Числа сповіщень на значках</string>
+    <string name="num_badges_hint">Червона цифра біля значка програми показує, скільки в неї сповіщень (у «Меню» й на «Домі»; 99 і більше: «99+»). Потрібен доступ до сповіщень. Програми, приховані у вікні «Сповіщення», без цифри.</string>
 </resources>
