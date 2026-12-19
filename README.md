@@ -14,42 +14,13 @@ App Menu replaces the stock app list with a big grid made for a remote and for t
 
 ## Download
 
-**Version 28.0.** [AppMenu-28.0.apk](https://github.com/drugoj00/app-menu/releases/latest/download/AppMenu-28.0.apk) · [Releases](https://github.com/drugoj00/app-menu/releases)
+**Version 29.0.** [AppMenu-29.0.apk](https://github.com/drugoj00/app-menu/releases/latest/download/AppMenu-29.0.apk) · [Releases](https://github.com/drugoj00/app-menu/releases)
 
-SHA-256: `3bfb99fd4b13e747f8b32a515f0a6e425d5e831d9483b544304b49d48d1900f0`
+SHA-256: `570345d975435adf0ad5246ea8cff7d84f71b7b6cf503202663d5d0d47dced34`
 
-## What's new in 28.0
+## What's new in 29.0
 
-- After power on, the TV can open straight on an HDMI input
-- "Recent" and the HDMI inputs open with a remote button
-- Unneeded HDMI inputs can be hidden or renamed
-- Network icon "connected, but no internet"
-- Wrap-around scrolling in a row
-- A single card in "Continue watching" or in a channel can be hidden
-- Power off by timer or schedule
-- OK on a system widget opens its app
-- Wallpaper slideshow changing by time and a folder of clips, in order or shuffled
-- Home background follows the selected movie card
-- Sound under the video background
-- While the video background starts after returning from an app, the last frame is shown
-- The video background plays through its own "HW+" player right on the chip decoder and opens more formats (ts, flv, mpg and others)
-- Heavy video without a hardware decoder is replaced by a still frame, and software playback can be turned on in "Screen background"
-- Background from a folder: if there is no file access, the list has a "Allow access to files" button
-- System and live Android wallpapers behind Home
-- Background blur when Home scrolls down
-- Folders in Home rows
-- One view for all rows at once and your own templates
-- Row layouts with a large main tile
-- 16:9 banners from TV icon packs, own pack per row
-- Top margin and an empty row between rows: rows move down, the background and video stay visible
-- Several Home screens with their own name, picture and transition
-- Share only the look, ready-made screen sets
-- Home settings lock by code or a ban on changes
-- "Now playing" widget with cover art and controls
-- "Continue" includes what was watched inside apps
-- New widgets: guest Wi-Fi QR, calendar, processor and network
-- The Home button is intercepted by the accessibility service where there is no ADB and root
-- A shortcut to any system or app screen, including HDMI inputs that the TV does not provide
+- Red notification counts on app icons and banners in Menu and on Home (99+, a switch in settings)
 
 ## Features
 
@@ -86,7 +57,7 @@ SHA-256: `3bfb99fd4b13e747f8b32a515f0a6e425d5e831d9483b544304b49d48d1900f0`
 
 ## Quick start
 
-1. Download AppMenu-28.0.apk and install it (allow installing from this source if Android asks). The icon “App Menu” appears in the list of apps (on a TV box in the Leanback launcher).
+1. Download AppMenu-29.0.apk and install it (allow installing from this source if Android asks). The icon “App Menu” appears in the list of apps (on a TV box in the Leanback launcher).
 2. Open it: apps are launched with OK or a tap, a long press (or holding OK, or the Menu key) opens the action card. To use it instead of the stock menu turn on “Launcher mode” in Settings.
 3. To act on other apps connect ADB: Settings → “Connect ADB”. Android 9 and older TV boxes with network ADB connect by themselves. Android 11+: turn on the “App Menu” service in Accessibility once, press “Connect automatically”. Android 10 and older: run adb tcpip 5555 once from a computer (repeat after a reboot). With root none of this is needed: allow root for the app once and it connects by itself.
 
