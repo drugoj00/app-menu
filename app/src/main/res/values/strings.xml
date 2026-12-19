@@ -1348,4 +1348,6 @@
     <string name="top_app_add">Add an app icon...</string>
     <string name="top_app_pick">App icons in the top bar</string>
     <string name="app_stop_need_adb">Stopping needs ADB or root</string>
+    <string name="num_badges_title">Notification counts on icons</string>
+    <string name="num_badges_hint">A red number on an app icon shows how many notifications it has (in Menu and on Home; 99 or more: "99+"). Needs notification access. Apps hidden in the Notifications window have no number.</string>
 </resources>
