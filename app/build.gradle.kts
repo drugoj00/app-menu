@@ -14,8 +14,8 @@ android {
         applicationId = "app.tvapps"
         minSdk = 23
         targetSdk = 34
-        versionCode = 92
-        versionName = "27.0"
+        versionCode = 93
+        versionName = "28.0"
         // ABI НЕ ограничиваем (слово владелицы 06.11): программа должна ставиться на всё, куда ставилась раньше, в том числе на x86-приставки
         // системные строки библиотек (material/compose/activity) только на трёх языках программы
         resourceConfigurations += listOf("ru", "uk", "en")
@@ -90,5 +90,7 @@ dependencies {
     // крупные часы между ближним и дальним планом обоев: только классы запуска нейросети глубины; версия должна совпадать
     // с адресом и контрольной суммой скачиваемой библиотеки в DepthCut.kt
     implementation("com.google.ai.edge.litert:litert:1.0.1")
+    // видео-фон в режиме «HW+»: свой разбор файла и декодер чипа напрямую (1.4.1: последняя под compileSdk 34)
+    implementation("androidx.media3:media3-exoplayer:1.4.1")
     testImplementation("junit:junit:4.13.2")
 }
