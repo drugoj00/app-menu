@@ -71,6 +71,16 @@ object Storage {
         runCatching { Adb.shell("appops set ${ctx.packageName} MANAGE_EXTERNAL_STORAGE allow") }
     }
 
+    /** Без ADB и root: открывает системное разрешение на чтение файлов. */
+    fun ask(ctx: Context) {
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            fun open(i: android.content.Intent) = ctx.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            runCatching { open(android.content.Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, android.net.Uri.parse("package:" + ctx.packageName))) }
+                .recoverCatching { open(android.content.Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
+                .onFailure { android.widget.Toast.makeText(ctx, ctx.getString(R.string.no_settings_page), android.widget.Toast.LENGTH_LONG).show() }
+        } else runCatching { (ctx as? android.app.Activity)?.requestPermissions(arrayOf("android.permission.READ_EXTERNAL_STORAGE"), 78) }
+    }
+
     /** Начальные места: внутренняя память и подключённые накопители. */
     fun roots(): List<File> {
         val out = ArrayList<File>()

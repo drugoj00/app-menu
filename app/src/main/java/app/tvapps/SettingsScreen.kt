@@ -306,14 +306,14 @@ private fun GlowPreview() {
             Box(Modifier.weight(1f).fillMaxHeight().background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFF0E1B2B), Color(0xFF2F5C8A)))))
             Box(Modifier.weight(1f).fillMaxHeight().background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFFA9C9E8), Color(0xFFF3EAD0)))))
         }
-        Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(44.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(32.dp), verticalAlignment = Alignment.CenterVertically) {
             listOf("none" to R.string.glow_none, "weak" to R.string.glow_weak, "strong" to R.string.glow_strong).forEach { (mode, label) ->
                 Box(
-                    Modifier.width(84.dp).height(56.dp)
+                    Modifier.widthIn(min = 84.dp).height(56.dp)
                         .drawBehind { drawSelGlow(mode, ring, 10.dp.toPx()) }
                         .clip(shape).background(t.tileFocus).border(2.dp, ring, shape),
                     contentAlignment = Alignment.Center,
-                ) { Text(stringResource(label), color = t.text, fontSize = 13.sp, fontWeight = if (Cfg.selGlow == mode) FontWeight.Bold else FontWeight.Normal) }
+                ) { Text(stringResource(label), color = t.text, fontSize = 13.sp, maxLines = 1, softWrap = false, modifier = Modifier.padding(horizontal = 6.dp), fontWeight = if (Cfg.selGlow == mode) FontWeight.Bold else FontWeight.Normal) }
             }
         }
     }
@@ -915,6 +915,9 @@ fun SettingsScreen(apps: List<Entry>, onBack: () -> Unit, onFullscreenChanged: (
     var iconPacksDlg by remember { mutableStateOf(false) }
     var bkRemote by remember { mutableStateOf(false) }
     var qaDlg by remember { mutableStateOf(false) }
+    var lockDlg by remember { mutableStateOf(false) }
+    var homeKeyDlg by remember { mutableStateOf(false) }
+    var watchApps by remember { mutableStateOf(WatchRecorder.on) }
     val anyDialog = iconPacksDlg || bkRemote || qaDlg || dockKeyDlg || homeBgDlg || searchDlg || adbDialog || adbNet || appsUpd || instLog || installFiles != null || browser || net || wifi || backups || menuBgDlg || bkpPick != null
     val dialogWasOpen = remember { booleanArrayOf(false) }
     LaunchedEffect(anyDialog) {
@@ -1001,7 +1004,6 @@ fun SettingsScreen(apps: List<Entry>, onBack: () -> Unit, onFullscreenChanged: (
                         ActionRow(HIcons.recent, stringResource(R.string.backup_hero_load), stringResource(R.string.backup_load_h)) { bkpPick = "file" }
                         // 15.0: копии в сеть (SMB, WebDAV, Яндекс Диск, папка, USB) и синхронизация рядом с обычной копией
                         ActionRow(HIcons.wifi, stringResource(R.string.bkr_title), BkTargets.summary(ctx)) { bkRemote = true }
-                        ActionRow(HIcons.open, stringResource(R.string.about_title), stringResource(R.string.about_hero_h)) { sub = "about" }
                     } }
                     if (rvl.next(1)) { SwitchRow(stringResource(R.string.self_upd_auto), Cfg.selfUpd, listOf()) { Cfg.changeSelfUpd(it) } }
                     // 9.0 (просьба Евгения): на виду, один переключатель на удаление и обновление; путь папки копий в пояснении
@@ -1078,6 +1080,7 @@ fun SettingsScreen(apps: List<Entry>, onBack: () -> Unit, onFullscreenChanged: (
                         ActionRow(HIcons.gear, stringResource(R.string.qa_open), QuickActions.summary(ctx)) { qaDlg = true }
                     } }
                     if (rvl.next(1)) { SwitchRow(stringResource(R.string.back_start_title), Cfg.backToStart, listOf(stringResource(R.string.back_start_hint))) { Cfg.changeBackToStart(it) } }
+                    if (rvl.next(1)) { SwitchRow(stringResource(R.string.row_loop), Cfg.rowLoop, listOf(stringResource(R.string.row_loop_hint))) { Cfg.changeRowLoop(it) } }
                     }
                     if (rvl.next(1)) { BlockHead("st_a", stringResource(R.string.blk_st_a), openBlk, query.isNotBlank()) }
                     if ("st_a" in openBlk || query.isNotBlank()) {
@@ -1271,6 +1274,14 @@ fun SettingsScreen(apps: List<Entry>, onBack: () -> Unit, onFullscreenChanged: (
                             }
                         }
                     } }
+                    if (rvl.next(2)) { Section(stringResource(R.string.lock_title)) {
+                        ActionRow(HIcons.gear, stringResource(R.string.lock_title), stringResource(listOf(R.string.lock_off, R.string.lock_code, R.string.lock_forbid)[HomeLock.mode.coerceIn(0, 2)])) { lockDlg = true }
+                        ActionRow(HIcons.home, stringResource(R.string.hk_title), stringResource(listOf(R.string.lock_off, R.string.hk_now, R.string.hk_later)[HomeKey.mode.coerceIn(0, 2)])) { homeKeyDlg = true }
+                        SwitchRow(stringResource(R.string.watch_apps), watchApps, listOf(stringResource(R.string.watch_apps_hint))) { v ->
+                            WatchRecorder.set(v); watchApps = v
+                            if (v) { if (!Media.allowed(ctx)) Media.grant(ctx) else WatchRecorder.start(ctx.applicationContext) } else WatchRecorder.stop(ctx.applicationContext)
+                        }
+                    } }
                     if (rvl.next(6)) { Section(stringResource(R.string.set_home)) {
                         SectionHint(stringResource(R.string.set_home_hint))
                         SectionHint(stringResource(R.string.native_home_hint))
@@ -1407,6 +1418,17 @@ fun SettingsScreen(apps: List<Entry>, onBack: () -> Unit, onFullscreenChanged: (
                 if (g == "auto" || query.isNotBlank()) {
                     @Suppress("UNUSED_VARIABLE") val autoRev = Autostart.rev.intValue
                     if (rvl.next(1)) { SwitchRow(stringResource(R.string.auto_title), Autostart.on(ctx), listOf(stringResource(R.string.auto_limits))) { Autostart.setOn(ctx, it) } }
+                    if (TvInputs.list(ctx, all = true).isNotEmpty() && rvl.next(2)) { Section(stringResource(R.string.tvin_boot)) {
+                        TvInputs.rev.intValue
+                        var pick by remember { mutableStateOf(false) }
+                        val cur = TvInputs.list(ctx, all = true).firstOrNull { it.id == TvInputs.bootInput(ctx) }?.label
+                        ActionRow(HIcons.hdmi, stringResource(R.string.tvin_boot), cur ?: stringResource(R.string.sleep_none)) { pick = true }
+                        if (pick) {
+                            val opts = listOf(Opt(stringResource(R.string.sleep_none), onClick = { TvInputs.setBootInput(ctx, ""); pick = false })) +
+                                TvInputs.list(ctx).map { i -> Opt(i.label, onClick = { TvInputs.setBootInput(ctx, i.id); pick = false }) }
+                            ListDialog(stringResource(R.string.tvin_boot), opts, { pick = false })
+                        }
+                    } }
                     if (rvl.next(2)) { Section(stringResource(R.string.auto_apps_title)) {
                         ActionRow(HIcons.list, stringResource(R.string.auto_pick) + " (" + Autostart.list(ctx).size + ")", stringResource(R.string.auto_pick_h)) { sub = "autoapps" }
                     } }
@@ -1427,6 +1449,10 @@ fun SettingsScreen(apps: List<Entry>, onBack: () -> Unit, onFullscreenChanged: (
                             val cl = CacheAuto.logText(ctx)
                             if (cl.isNotBlank()) Text(cl, color = LocalTh.current.hint, fontSize = btnSp(11))
                         }
+                    } }
+                    if (rvl.next(2)) { Section(stringResource(R.string.qa_a_sleep)) {
+                        SleepTimer.rev.intValue
+                        ActionRow(HIcons.list, stringResource(R.string.qa_a_sleep), SleepTimer.daily(ctx).ifEmpty { stringResource(R.string.sleep_hint) }) { SleepTimer.open.value = true }
                     } }
                     if (rvl.next(2)) { Section(stringResource(R.string.auto_check)) {
                         ActionRow(HIcons.refresh, stringResource(R.string.auto_now), stringResource(R.string.auto_now_h)) { Autostart.runNow(ctx, scope) }
@@ -1513,6 +1539,10 @@ fun SettingsScreen(apps: List<Entry>, onBack: () -> Unit, onFullscreenChanged: (
                     } }
                     }
                 }
+                // «О программе» всегда самый последний блок настроек (правило владельца 17.12.2026); новое добавлять выше
+                if (query.isBlank()) if (rvl.next(1)) { Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+                    ActionRow(HIcons.open, stringResource(R.string.about_title), stringResource(R.string.about_hero_h)) { sub = "about" }
+                } }
                 rvl.end()
                 Spacer(Modifier.size(24.dp))
             } else if (sub == "about") {
@@ -1550,6 +1580,8 @@ fun SettingsScreen(apps: List<Entry>, onBack: () -> Unit, onFullscreenChanged: (
     if (iconPacksDlg) IconPacksDialog(apps) { iconPacksDlg = false }
     if (bkRemote) BackupRemoteDialog { bkRemote = false }
     if (qaDlg) QuickActionsDialog { qaDlg = false }
+    if (lockDlg) HomeLockDialog { lockDlg = false }
+    if (homeKeyDlg) HomeKeyDialog { homeKeyDlg = false }
     if (cachePerm) CachePermDialog { cachePerm = false }
     if (menuBgDlg) BgDialogHost(true) { menuBgDlg = false }
     if (homeBgDlg) BgDialogHost(false) { homeBgDlg = false }

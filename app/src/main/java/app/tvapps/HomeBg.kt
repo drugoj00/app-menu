@@ -3,7 +3,6 @@ package app.tvapps
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.graphics.SurfaceTexture
-import android.media.MediaPlayer
 import android.os.Build
 import android.view.Surface
 import android.view.TextureView
@@ -41,14 +40,22 @@ import kotlinx.coroutines.withContext
 
 /** Фон экрана «Дом»: цвет, живой градиент, картинка, видео или анимация; поверх можно положить затемнение. */
 @Composable
-internal fun HomeBackground(bg: HBg, menu: Boolean = false) {
+internal fun HomeBackground(bg: HBg, menu: Boolean = false, scrolled: () -> Boolean = { false }) {
     // яркость фона в полосе под значками верхней строки «Дома»: от неё зависит сила тёмного контура значков состояния (на светлой картинке он мягкий)
     val ctx0 = LocalContext.current
     if (!menu) androidx.compose.runtime.LaunchedEffect(bg.type, bg.color, bg.dim, HomeStore.imgTick) { BgLum.top = withContext(Dispatchers.IO) { BgLum.measure(ctx0, bg) } }
     if (bg.type == "none") return
     val ctx = LocalContext.current
+    val light = (bg.type == "color" || bg.type == "gradient") && Color(bg.color.toInt()).let { 0.299f * it.red + 0.587f * it.green + 0.114f * it.blue } > 0.55f && bg.dim < 40
+    // 28.0: прокрутили «Дом» вниз: фон размывается (Android 12+) и приглушается
+    val amount = androidx.compose.animation.core.animateFloatAsState(if (bg.soft && !menu && scrolled()) 1f else 0f, label = "soft")
     Box(Modifier.fillMaxSize().onGloballyPositioned { if (!menu) { HomeBgBounds.pos = it.positionInWindow(); HomeBgBounds.size = it.size } }) {
+      Box(Modifier.fillMaxSize().then(if (bg.soft && !menu && Build.VERSION.SDK_INT >= 31) Modifier.graphicsLayer {
+          val a = amount.value
+          renderEffect = if (a > 0.01f) androidx.compose.ui.graphics.BlurEffect(40f * a, 40f * a, androidx.compose.ui.graphics.TileMode.Clamp) else null
+      } else Modifier)) {
         when (bg.type) {
+            "folder" -> FolderBg(bg, menu)
             "color" -> Box(Modifier.fillMaxSize().background(Color(bg.color.toInt())))
             "gradient" -> LiveGradient(Color(bg.color.toInt()))
             "image" -> {
@@ -89,9 +96,12 @@ internal fun HomeBackground(bg: HBg, menu: Boolean = false) {
                     )
                 }
             }
-            "video" -> VideoBg(HomeBgFiles.media(ctx, menu).path, bg.fit == "stretch", HomeStore.imgTick, bg.blur)
+            "video" -> VideoBg(HomeBgFiles.media(ctx, menu).path, bg.fit == "stretch", HomeStore.imgTick, bg.blur, volume = bg.sound, heavy = bg.heavy)
             "anim" -> AnimBg(HomeBgFiles.media(ctx, menu).path, bg.fit == "stretch", HomeStore.imgTick)
         }
+        if (bg.card && !menu) CardBgLayer(light)
+      }
+        if (bg.soft && !menu) Box(Modifier.fillMaxSize().graphicsLayer { alpha = amount.value }.background((if (light) Color.White else Color.Black).copy(alpha = if (Build.VERSION.SDK_INT >= 31) 0.25f else 0.5f)))
         if (bg.dim > 0) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = bg.dim.coerceAtMost(90) / 100f)))
         if (bg.type == "image" || bg.type == "video") {
             // подпись «автор · источник · лицензия» у картинки или видео из интернета (в настройках обоев её можно скрыть)
@@ -265,60 +275,112 @@ private fun fitVideo(v: TextureView, vw: Int, vh: Int, stretch: Boolean) {
     v.setTransform(m)
 }
 
+/** Последний кадр и место ролика: после возврата из программы вместо пустоты виден он, а ролик идёт дальше с того же места. */
+private object VideoMem { var path = ""; var frame: ImageBitmap? = null; var pos = 0 }
+
 /**
- * Видео-фон: MediaPlayer на TextureView позади интерфейса, зацикливание, без звука, аппаратное декодирование системой.
- * Пауза, когда окно уходит с экрана (другое приложение, выключенный экран), продолжение при возврате. Не запускается при экономии батареи и низком заряде:
- * вместо него кадр из ролика. При ошибке декодера тоже кадр и сообщение. blur: на Android 12+ размывается средствами системы (на старых без размытия).
+ * Видео-фон позади интерфейса на TextureView. Сначала «HW+» (свой разбор файла и декодер чипа напрямую), не справился: системный проигрыватель,
+ * не справился и он: кадр и сообщение. Пауза, когда окно уходит с экрана (другое приложение, выключенный экран), продолжение при возврате.
+ * Не запускается при экономии батареи и низком заряде: вместо него кадр из ролика. blur: на Android 12+ размывается средствами системы.
+ * volume: громкость, % (0 без звука); когда играет чужая музыка, молчит.
  */
 @Composable
-internal fun VideoBg(path: String, stretch: Boolean, version: Int, blur: Int = 0) {
+internal fun VideoBg(path: String, stretch: Boolean, version: Int, blur: Int = 0, volume: Int = 0, loop: Boolean = true, heavy: Boolean = false, onEnd: () -> Unit = {}) {
     val ctx = LocalContext.current
     val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
     val allowed = remember(path, version) { WallNet.videoAllowed(ctx) }
-    var failed by androidx.compose.runtime.remember(path, version) { androidx.compose.runtime.mutableStateOf(false) }
-    val mpRef = remember { arrayOfNulls<MediaPlayer>(1) }
+    var failed by androidx.compose.runtime.remember(path, version, heavy) { androidx.compose.runtime.mutableStateOf(false) }
+    // 0: «HW+», 1: системный проигрыватель
+    var engine by androidx.compose.runtime.remember(path, version, heavy) { androidx.compose.runtime.mutableStateOf(0) }
+    val mpRef = remember { arrayOfNulls<BgPlayer>(1) }
+    val tvRef = remember { arrayOfNulls<TextureView>(1) }
+    val size = remember { intArrayOf(0, 0) }
+    val end by androidx.compose.runtime.rememberUpdatedState(onEnd)
+    val vol by androidx.compose.runtime.rememberUpdatedState(volume)
+    val music = remember { ctx.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager }
+    fun level(other: Boolean) = if (other) 0f else vol / 100f
+    fun keep() {
+        val mp = mpRef[0] ?: return
+        val tv = tvRef[0] ?: return
+        if (size[0] <= 0 || size[1] <= 0) return
+        val pos = mp.position
+        if (pos <= 0) return
+        runCatching {
+            val k = (size[0] / 960).coerceAtLeast(1)
+            tv.getBitmap(size[0] / k, size[1] / k)?.let { VideoMem.frame = it.asImageBitmap(); VideoMem.path = path; VideoMem.pos = pos }
+        }
+    }
     androidx.compose.runtime.DisposableEffect(owner) {
         val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
             when (e) {
-                androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> runCatching { mpRef[0]?.pause() }
-                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> runCatching { mpRef[0]?.start() }
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> { keep(); runCatching { mpRef[0]?.pause() } }
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> mpRef[0]?.let { runCatching { it.volume(level(music.isMusicActive)); it.start() } }
                 else -> {}
             }
         }
         owner.lifecycle.addObserver(obs)
-        onDispose { owner.lifecycle.removeObserver(obs) }
+        onDispose { keep(); owner.lifecycle.removeObserver(obs) }
     }
-    if (!allowed || failed) {
-        val still by produceState<ImageBitmap?>(null, path, version) { value = withContext(Dispatchers.IO) { WallNet.videoStill(path)?.asImageBitmap() } }
-        androidx.compose.runtime.LaunchedEffect(failed) { if (failed) android.widget.Toast.makeText(ctx, ctx.getString(R.string.vid_err_decoder), android.widget.Toast.LENGTH_LONG).show() }
-        still?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = if (stretch) ContentScale.FillBounds else ContentScale.Crop) }
+    val mem = remember(path, version) { VideoMem.frame.takeIf { VideoMem.path == path } }
+    val still by produceState(mem, path, version) { if (value == null) value = withContext(Dispatchers.IO) { WallNet.videoStill(path)?.asImageBitmap() } }
+    // кадр лежит под роликом: пока проигрыватель стартует, на экране он, а не чернота
+    still?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = if (stretch) ContentScale.FillBounds else ContentScale.Crop) }
+    // есть ли чем декодировать (null: ещё выясняется, пока виден кадр)
+    val decodable by produceState<Boolean?>(null, path, version, heavy) { value = heavy || withContext(Dispatchers.IO) { WallNet.videoDecodable(path) } }
+    val broken = failed || decodable == false
+    if (!allowed || broken) {
+        androidx.compose.runtime.LaunchedEffect(path, broken) {
+            if (broken) android.widget.Toast.makeText(ctx, ctx.getString(R.string.vid_err_decoder), android.widget.Toast.LENGTH_LONG).show()
+            // папка со сменой «по окончании ролика»: незапустившийся не должен останавливать смену
+            if (!loop) { kotlinx.coroutines.delay(15_000L); end() }
+        }
         return
     }
-    androidx.compose.runtime.key(path, version) {
+    if (decodable == null) return
+    androidx.compose.runtime.key(path, version, heavy, engine) {
         AndroidView(
             factory = { c ->
                 val tv = TextureView(c)
-                var vw = 0
-                var vh = 0
+                tv.isOpaque = false
+                tvRef[0] = tv
                 tv.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                    // проигрыватель именно этого вида: при переходе на запасной старый вид не должен закрыть новый проигрыватель
+                    private var own: BgPlayer? = null
+                    private var surface: Surface? = null
+                    private val first = engine
+
+                    private fun next() { if (first == 0) engine = 1 else failed = true }
+
                     override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
+                        val events = object : BgPlayerEvents {
+                            override fun size(w: Int, h: Int) { size[0] = w; size[1] = h; fitVideo(tv, w, h, stretch) }
+                            override fun ended() { end() }
+                            override fun failed() { next() }
+                            override fun tooHeavy() { own?.pause(); failed = true }
+                        }
                         runCatching {
-                            mpRef[0] = MediaPlayer().apply {
-                                setSurface(Surface(st)); setDataSource(path); isLooping = true; setVolume(0f, 0f)
-                                setOnVideoSizeChangedListener { _, a, b -> vw = a; vh = b; fitVideo(tv, a, b, stretch) }
-                                setOnPreparedListener { it.start() }
-                                setOnErrorListener { _, _, _ -> failed = true; true }
-                                prepareAsync()
-                            }
-                        }.onFailure { failed = true }
+                            val other = music.isMusicActive
+                            val s = Surface(st).also { surface = it }
+                            val start = if (VideoMem.path == path) VideoMem.pos else 0
+                            own = if (first == 0) HwPlusPlayer(c, s, path, start, loop, level(other), heavy, events)
+                            else SystemPlayer(s, path, start, loop, level(other), events)
+                            mpRef[0] = own
+                        }.onFailure { next() }
                     }
-                    override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) { fitVideo(tv, vw, vh, stretch) }
-                    override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean { runCatching { mpRef[0]?.release() }; mpRef[0] = null; return true }
+                    override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) { fitVideo(tv, size[0], size[1], stretch) }
+                    override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
+                        if (mpRef[0] === own) { keep(); mpRef[0] = null }
+                        runCatching { own?.release() }; own = null
+                        surface?.release(); surface = null
+                        return true
+                    }
                     override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
                 }
                 tv
             },
             update = { tv ->
+                mpRef[0]?.let { runCatching { it.loop(loop); it.volume(level(volume > 0 && !it.playing && music.isMusicActive)) } }
+                if (size[0] > 0) fitVideo(tv, size[0], size[1], stretch)
                 if (Build.VERSION.SDK_INT >= 31) tv.setRenderEffect(if (blur > 0) android.graphics.RenderEffect.createBlurEffect(blur * 0.4f + 1f, blur * 0.4f + 1f, android.graphics.Shader.TileMode.CLAMP) else null)
             },
             modifier = Modifier.fillMaxSize(),
@@ -327,7 +389,7 @@ internal fun VideoBg(path: String, stretch: Boolean, version: Int, blur: Int = 0
 }
 
 @Composable
-private fun AnimBg(path: String, stretch: Boolean, version: Int) {
+internal fun AnimBg(path: String, stretch: Boolean, version: Int) {
     val drawable by produceState<android.graphics.drawable.Drawable?>(null, path, version) {
         value = withContext(Dispatchers.IO) {
             runCatching {

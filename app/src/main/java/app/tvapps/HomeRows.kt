@@ -30,6 +30,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -76,6 +78,15 @@ sealed interface Dlg {
     data class RowD(val rowId: String) : Dlg
     data class AddRow(val afterId: String?) : Dlg
     data class AddItem(val rowId: String) : Dlg
+    /** 28.0: папки в строках, экраны «Дома», шаблоны вида и оформление в файле. */
+    data class PickFolder(val rowId: String) : Dlg
+    data class NewFolder(val rowId: String) : Dlg
+    data class OpenFolder(val id: String) : Dlg
+    data class RowTemplates(val rowId: String) : Dlg
+    data object Screens : Dlg
+    data class Shortcut(val rowId: String) : Dlg
+    data class WidgetQr(val rowId: String, val slot: Int) : Dlg
+    data object LookShare : Dlg
     data class PickApps(val rowId: String) : Dlg
     data class PickHdmi(val rowId: String) : Dlg
     data class CardSource(val rowId: String) : Dlg
@@ -102,7 +113,7 @@ sealed interface Dlg {
     data object Empty : Dlg      // долгое нажатие на пустом месте «Дома»: добавить строку и настройки
     data class MoveToRow(val itemId: String) : Dlg
     data class AppWidgetPick(val rowId: String, val slot: Int) : Dlg
-    data object Bg : Dlg
+    data class Bg(val back: Dlg) : Dlg
     data class AppActions(val pkg: String) : Dlg
     /** Выбор стиля созданного баннера для одной плитки. */
     /** Запрос к каталогу программы для строки карточек (пакет программы). */
@@ -215,7 +226,7 @@ internal fun HomeRowsView(
                     .then(if (bgBrush != null) Modifier.background(bgBrush, rowShape) else Modifier)
                     .then(if (row.outW > 0) Modifier.border(androidx.compose.foundation.BorderStroke(row.outW.dp, if (row.outC == 0L) LocalTh.current.accent else androidx.compose.ui.graphics.Color(row.outC.toInt())), rowShape) else Modifier)
                     .padding(6.dp) else Modifier
-                Column(outMod) {
+                Column(Modifier.padding(top = row.top.dp).then(outMod)) {
                 RowTitle(row, onDlg)
                 val first = if (idx == 0) firstReq else null
                 when (row.kind) {
@@ -263,8 +274,13 @@ private fun AppsRow(
 ) {
     val ctx = LocalContext.current
     @Suppress("UNUSED_VARIABLE") val dep = Cfg.launchTick
+    // 28.0: папки строки (значок из первых четырёх программ)
+    val folderTiles = remember(row.items, byPkg, Cfg.folders) {
+        row.items.filter { it.kind == "folder" }.mapNotNull { i -> Cfg.folderById(i.ref)?.let { f -> i.id to folderEntry(ctx, f, f.pkgs.mapNotNull { byPkg[it] }) } }.toMap()
+    }
     val manual = row.items.mapNotNull { it ->
         when (it.kind) {
+            "folder" -> folderTiles[it.id]?.let { e -> El(it, e, null, false) }
             "app" -> byPkg[it.ref]?.takeIf { e -> e.pkg !in GonePkgs.set }?.let { e -> El(it, e, null, false) }
             "hdmi" -> El(it, null, inputs.firstOrNull { i -> i.id == it.ref } ?: TvIn(it.ref, it.label, true), false)
             else -> El(it, null, null, false)
@@ -317,7 +333,7 @@ private fun AppsRow(
         if (HomeFocus.pending && HomeFocus.rowId == row.id) {
             val i = els.indexOfFirst { it.item.id == HomeFocus.key }
             if (i >= 0) {
-                runCatching { state.scrollToItem(i) }
+                runCatching { state.scrollToItem(if (row.big && !row.wrap) (i - 1).coerceAtLeast(0) / 2 else i) }
                 delay(150)
                 // два кадра: плитка должна быть размещена (иначе встроенная прокрутка Compose к фокусу падает «before parents are placed»)
                 runCatching { androidx.compose.runtime.withFrameNanos { }; androidx.compose.runtime.withFrameNanos { } }
@@ -375,8 +391,9 @@ private fun AppsRow(
                     else when (el.item.kind) {
                         "menu" -> openMenu()
                         "settings" -> openSys(ctx, android.provider.Settings.ACTION_SETTINGS)
+                        "shortcut" -> runShortcut(ctx, el.item.ref)
                         "hdmi" -> if (!TvInputs.open(ctx, el.item.ref)) Toast.makeText(ctx, ctx.getString(R.string.home_cant_open), Toast.LENGTH_SHORT).show()
-                        else -> el.entry?.let { HomeFocus.mark(row.id, el.item.id); openApp(it) }
+                        else -> el.entry?.let { HomeFocus.mark(row.id, el.item.id); if (it.isFolder) onDlg(Dlg.OpenFolder(it.folderId)) else openApp(it) }
                     }
                 },
                 // 26.11.2026 (владелица): в режиме перемещения долгое нажатие/удержание меню не открывает (оно закрывало плитку), удержание с движением двигает плитку
@@ -393,10 +410,18 @@ private fun AppsRow(
                     }
                 },
                 onStep = { d -> if (!el.auto) { onDlg(null); HomeStore.moveItem(el.item.id, d, 0) } },
-                dragEnabled = !el.auto,
+                dragEnabled = !el.auto && !HomeLock.locked,
             )
     }
-    if (row.wrap && row.fit) {
+    if (row.big && !row.wrap && els.size >= 3) {
+        // 28.0: крупная первая плитка, справа остальные в две линии
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(row.gap.dp)) {
+            tile(els[0], (2f * row.size + row.gap + 4f) / row.size)
+            LazyRow(Modifier.weight(1f), state = state, horizontalArrangement = Arrangement.spacedBy(row.gap.dp)) {
+                items(els.drop(1).chunked(2), key = { it[0].item.id }) { col -> Column(verticalArrangement = Arrangement.spacedBy(row.gap.dp)) { col.forEach { tile(it, 1f) } } }
+            }
+        }
+    } else if (row.wrap && row.fit) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(row.gap.dp)) {
             lines.forEachIndexed { li, line ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(lineGap[li].dp, rowAlignH)) {
@@ -410,8 +435,9 @@ private fun AppsRow(
             horizontalArrangement = Arrangement.spacedBy(row.gap.dp), verticalArrangement = Arrangement.spacedBy(row.gap.dp),
         ) { els.forEach { el -> androidx.compose.runtime.key(el.item.id) { tile(el, 1f) } } }
     } else {
-        LazyRow(Modifier.fillMaxWidth(), state = state, horizontalArrangement = Arrangement.spacedBy((lineGap.firstOrNull() ?: gapF).dp, rowAlignH), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)) {
-            items(els, key = { it.item.id }) { el -> tile(el, kFirst) }
+        val loop = rememberRowLoop(state, els.size, movingItem == null)
+        LazyRow(Modifier.fillMaxWidth().then(loop.row), state = state, horizontalArrangement = Arrangement.spacedBy((lineGap.firstOrNull() ?: gapF).dp, rowAlignH), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)) {
+            itemsIndexed(els, key = { _, it -> it.item.id }) { i, el -> Box(loop.item(i)) { tile(el, kFirst) } }
         }
     }
     }
@@ -445,9 +471,20 @@ private fun HomeAppTile(
     }
     val custom = custom0 ?: customRetry
     val bannerChecked = remember(el.entry?.pkg, banner) { mutableStateOf(false) }
+    // 28.0: баннер 16:9 из ТВ-набора значков; у строки может быть свой набор
+    val packName = row.pack.ifEmpty { Cfg.iconPack }
+    val packArt by produceState<Bitmap?>(null, el.entry?.pkg, packName, banner) {
+        val e = el.entry
+        value = if (e == null || e.isFolder || packName.isEmpty() || (!banner && row.pack.isEmpty())) null else withContext(Dispatchers.IO) {
+            IconPacks.fromPack(ctx, packName, e)?.let { d ->
+                val w0 = d.intrinsicWidth.coerceAtLeast(1); val h0 = d.intrinsicHeight.coerceAtLeast(1)
+                if (banner && w0 < h0 * 1.4f) null else runCatching { val w = w0.coerceAtMost(480); d.toBitmap(w, (w.toLong() * h0 / w0).toInt().coerceAtLeast(1)) }.getOrNull()
+            }
+        }
+    }
     val bannerBmp by produceState<Bitmap?>(el.entry?.let { Banners.peek(it.pkg) }, el.entry?.pkg, banner) {
         val e = el.entry
-        if (banner && e != null && value == null) {
+        if (banner && e != null && !e.isFolder && value == null) {
             value = withContext(Dispatchers.IO) { Banners.load(ctx, e) }
             // сбой чтения (не «баннера нет») повторяется: после установки или запуска памяти бывает мало
             var tries = 0
@@ -455,10 +492,11 @@ private fun HomeAppTile(
         }
         bannerChecked.value = true
     }
-    val iconBmp = el.entry?.let { e -> remember(e.pkg, e.icon, e.bmp) { e.bmp ?: e.icon.toBitmap(128, 128).asImageBitmap() } }
+    val iconBmp0 = el.entry?.let { e -> remember(e.pkg, e.icon, e.bmp) { e.bmp ?: e.icon.toBitmap(128, 128).asImageBitmap() } }
+    val iconBmp = if (!banner && packArt != null) packArt!!.asImageBitmap() else iconBmp0
     // 26.11.2026 (владелица: «добавляю приложение, а баннеров стало 4»): новому элементу строки копируется фон первого баннера (без карточки, у баннера картинка),
     // и приложение без своей баннерной картинки рисовалось голым значком. Баннер без картинки всегда на карточке.
-    val noArt = banner && custom == null && bannerBmp == null && (el.entry == null || bannerChecked.value)
+    val noArt = banner && custom == null && bannerBmp == null && packArt == null && (el.entry == null || bannerChecked.value)
     val card = if (noArt) true else when (item.bg) { 1 -> false; 2 -> true; else -> banner }
     val label = item.label.ifBlank {
         when (item.kind) {
@@ -493,7 +531,7 @@ private fun HomeAppTile(
                     .then(if (item.borderW > 0 && !item.borderHover) Modifier.border(item.borderW.dp, if (item.borderC == 0L) t.accent else Color(item.borderC.toInt()), shape) else Modifier),
                 contentAlignment = Alignment.Center,
             ) {
-                val bb = bannerBmp
+                val bb = (if (banner) packArt else null) ?: bannerBmp
                 when {
                     // 19.11.2026 (замечание st0p0r «баннеры режутся по бокам»): баннер вписывается в плитку целиком, без обрезки и без искажения пропорций
                     // (раньше Crop: у картинки не 16:9 края уходили за плитку); свободное место заполняет цвет плитки
@@ -513,8 +551,9 @@ private fun HomeAppTile(
                 // слово не должно рваться посреди: если перенос пришёлся внутрь слова, шрифт уменьшается (не меньше 9 sp)
                 val baseFs = (sizeDp / 5.5f).coerceIn(10f, 15f)
                 var fit by remember(label, baseFs) { mutableStateOf(baseFs) }
+                var oneLine by remember(label, baseFs, wDp) { mutableStateOf(false) }
                 Text(
-                    label, color = t.text, fontSize = fit.sp, maxLines = 2, minLines = 1, overflow = TextOverflow.Ellipsis,
+                    label, color = t.text, fontSize = fit.sp, maxLines = if (oneLine) 1 else 2, minLines = 1, overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center, modifier = Modifier.width(maxOf(wDp, tileMinW(row.size.toFloat()) * scale).dp).padding(top = 3.dp),
                     onTextLayout = { r ->
                         var cut = false
@@ -522,7 +561,8 @@ private fun HomeAppTile(
                             val e = r.getLineEnd(i)
                             if (e in 1 until label.length && label[e - 1].isLetterOrDigit() && label[e].isLetterOrDigit()) cut = true
                         }
-                        if (cut && fit > 9f) fit = (fit * 0.92f).coerceAtLeast(9f)
+                        // и на самом мелком слово не помещается: одна строка с многоточием вместо разрыва «Authenticato / r»
+                        if (cut) { if (fit > 9f) fit = (fit * 0.92f).coerceAtLeast(9f) else oneLine = true }
                     },
                 )
             }
@@ -534,19 +574,24 @@ private fun HomeAppTile(
 
 @Composable
 private fun CardsRow(
-    row: HRow, programs: List<ChProgram>, loaded: Boolean, tick: Int, firstReq: FocusRequester?, onDlg: (Dlg?) -> Unit, granted: Boolean, onGranted: () -> Unit,
+    row: HRow, allPrograms: List<ChProgram>, loaded: Boolean, tick: Int, firstReq: FocusRequester?, onDlg: (Dlg?) -> Unit, granted: Boolean, onGranted: () -> Unit,
 ) {
     val t = LocalTh.current
     val ctx = LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val h = row.size
     val w = (h * ratio(row.aspect)).toInt()
+    // 28.0: скрытые карточки убираются из строк каналов и «Продолжить»; в своих строках («Избранное», «Что смотрел») убирают из самой строки
+    @Suppress("UNUSED_VARIABLE") val hdep = CardStore.tick.intValue
+    val hiddenKeys = if (row.auto.startsWith("mine:")) emptySet() else CardStore.hidden(ctx)
+    val programs = if (hiddenKeys.isEmpty()) allPrograms else allPrograms.filter { CardStore.cardKey(it) !in hiddenKeys }
     if (programs.isEmpty() && !loaded) { androidx.compose.foundation.layout.Spacer(Modifier.height(h.dp)); return }
     if (programs.isEmpty()) {
         HomeBox(
             Modifier.padding(horizontal = 4.dp).height(h.coerceAtMost(110).dp), RoundedCornerShape(12.dp), t.tile, focusReq = firstReq,
             onClick = {
-                if (!granted && ctx.packageManager.hasSystemFeature("android.software.leanback")) scope.launch {
+                if (allPrograms.isNotEmpty()) CardStore.unhideAll(ctx)   // все карточки скрыты: ОК возвращает их
+                else if (!granted && ctx.packageManager.hasSystemFeature("android.software.leanback")) scope.launch {
                     if (Adb.isConnected) withContext(Dispatchers.IO) { runCatching { Adb.shell("pm grant ${ctx.packageName} ${Channels.PERM}") } }
                     else runCatching { (ctx as? android.app.Activity)?.requestPermissions(arrayOf(Channels.PERM), 77) }
                     onGranted()
@@ -556,7 +601,7 @@ private fun CardsRow(
             onLong = { onDlg(Dlg.RowD(row.id)) },
         ) {
             Text(
-                stringResource(if (row.auto.startsWith("mine:")) R.string.mine_empty else if (!granted) R.string.home_channels_on else R.string.home_no_cards), color = t.sub, fontSize = 14.sp,
+                stringResource(if (allPrograms.isNotEmpty()) R.string.card_all_hidden else if (row.auto.startsWith("mine:")) R.string.mine_empty else if (!granted) R.string.home_channels_on else R.string.home_no_cards), color = t.sub, fontSize = 14.sp,
                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
             )
         }
@@ -594,10 +639,25 @@ private fun CardsRow(
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
     val k = if (row.fit) fitScaleN(maxWidth.value - 8f, h * ratio(row.aspect), row.gap.toFloat(), row.perLine) else 1f
     val cg = if (row.fit) spreadGap(maxWidth.value - 8f - 0.5f, h * ratio(row.aspect), row.gap.toFloat(), row.perLine) else row.gap.toFloat()
-    LazyRow(state = state, horizontalArrangement = Arrangement.spacedBy(cg.dp), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)) {
-        items(programs, key = { it.kind.toString() + "|" + it.id }) { p ->
+    val loop = rememberRowLoop(state, programs.size, !(row.big && programs.size >= 3))
+    fun req(p: ChProgram) = if (p === programs.first()) firstReq else if (HomeFocus.key == p.kind.toString() + "|" + p.id && HomeFocus.rowId == row.id) lastReq else null
+    if (row.big && programs.size >= 3) Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(row.gap.dp)) {
+        val bh = 2f * h + row.gap
+        val tile: @Composable (ChProgram, Float, Float) -> Unit = { p, tw, th ->
+            ProgramTile(p, tw, th, req(p), row.auto, { onDlg(Dlg.RowD(row.id)) }, { HomeFocus.mark(row.id, p.kind.toString() + "|" + p.id) })
+        }
+        tile(programs.first(), bh * ratio(row.aspect), bh)
+        LazyRow(Modifier.weight(1f), state = state, horizontalArrangement = Arrangement.spacedBy(row.gap.dp)) {
+            items(programs.drop(1).chunked(2), key = { it[0].kind.toString() + "|" + it[0].id }) { col ->
+                Column(verticalArrangement = Arrangement.spacedBy(row.gap.dp)) { col.forEach { tile(it, h * ratio(row.aspect), h.toFloat()) } }
+            }
+        }
+    } else LazyRow(loop.row, state = state, horizontalArrangement = Arrangement.spacedBy(cg.dp), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)) {
+        itemsIndexed(programs, key = { _, it -> it.kind.toString() + "|" + it.id }) { i, p ->
             val pk = p.kind.toString() + "|" + p.id
-            ProgramTile(p, w * k, h * k, if (p === programs.first()) firstReq else if (HomeFocus.key == pk && HomeFocus.rowId == row.id) lastReq else null, row.auto, { onDlg(Dlg.RowD(row.id)) }, { HomeFocus.mark(row.id, pk) })
+            Box(loop.item(i)) {
+                ProgramTile(p, w * k, h * k, if (p === programs.first()) firstReq else if (HomeFocus.key == pk && HomeFocus.rowId == row.id) lastReq else null, row.auto, { onDlg(Dlg.RowD(row.id)) }, { HomeFocus.mark(row.id, pk) })
+            }
         }
     }
     }
@@ -607,7 +667,7 @@ private fun CardsRow(
 private fun ProgramTile(p: ChProgram, w: Float, h: Float, req: FocusRequester?, rowAuto: String, onLong: () -> Unit, onLaunch: () -> Unit) {
     val ctx = LocalContext.current
     var menu by remember { androidx.compose.runtime.mutableStateOf(false) }
-    if (menu) CardMenu(p.title, p.poster, p.pkg, p.intentUri, rowAuto == "mine:seen", onLong, { menu = false })
+    if (menu) CardMenu(p.title, p.poster, p.pkg, p.intentUri, rowAuto == "mine:seen", onLong, { menu = false }, hideKey = if (rowAuto.startsWith("mine:")) null else CardStore.cardKey(p))
     val bmp by produceState<Bitmap?>(p.poster?.let { Pics.cached(it) }, p.poster) {
         if (value == null && p.poster != null) {
             // 24.11.2026: после перезагрузки телевизора сети сначала нет: несколько повторов, пока постер не загрузится
@@ -619,7 +679,7 @@ private fun ProgramTile(p: ChProgram, w: Float, h: Float, req: FocusRequester?, 
         }
     }
     HomeBox(
-        Modifier.size(w.dp, h.dp), RoundedCornerShape(12.dp), LocalTh.current.tile, focusReq = req, memKey = "p|" + p.kind + "|" + p.id,
+        Modifier.size(w.dp, h.dp).onFocusChanged { CardBg.focus(p.poster, it.hasFocus) }, RoundedCornerShape(12.dp), LocalTh.current.tile, focusReq = req, memKey = "p|" + p.kind + "|" + p.id,
         onClick = {
             onLaunch()
             CardStore.record(ctx, p.title, p.poster, p.pkg, p.intentUri)
@@ -665,6 +725,7 @@ private fun WidgetsRow(row: HRow, tick: Int, refreshTick: Int, firstReq: FocusRe
                     onClick = {
                         if (w.type == WIDGET_EMPTY) onDlg(Dlg.WidgetType(row.id, i))
                         else if (w.type == "appwidget" && !AppWidgets.alive(ctx, w.ref)) onDlg(Dlg.WidgetRestore(row.id, i))
+                        else if (w.type == "qr") onDlg(Dlg.WidgetQr(row.id, i))
                         // часы: нажатие открывает настройки вида; погода: переключает режим прогноза «5 дней / По часам / Неделя» по кругу
                         else if (w.type == "clock" && WStyle.parse(w.style).clickT == 1) onDlg(Dlg.WidgetStyle(row.id, i))
                         else if (w.type == "weather" && WStyle.parse(w.style).let { it.clickW == 1 && Integer.bitCount(it.modes) > 1 })

@@ -49,11 +49,28 @@ object Autostart {
     /** Вызывается приёмником загрузки и при старте «Дома» вскоре после включения. */
     fun onBoot(ctx: Context, reason: String) {
         val app = ctx.applicationContext
-        if (!on(app) || list(app).isEmpty()) return
+        val input = TvInputs.bootInput(app)
+        if (input.isEmpty() && (!on(app) || list(app).isEmpty())) return
         val id = bootId(app)
         if (id >= 0 && sp(app).getInt("auto_last_boot", -2) == id) return
         sp(app).edit().putInt("auto_last_boot", id).apply()
-        Thread { kotlinx.coroutines.runBlocking { runList(app, false, reason) } }.start()
+        Thread {
+            kotlinx.coroutines.runBlocking {
+                val apps = on(app) && list(app).isNotEmpty()
+                if (apps) runList(app, false, reason)
+                // 28.0: после включения открыть ТВ-вход (приставка, приёмник); последним, чтобы запущенные программы его не закрыли
+                if (input.isNotEmpty()) { delay(if (apps) 2000L else delaySec(app).coerceAtLeast(5) * 1000L); openInput(app, input) }
+            }
+        }.start()
+    }
+
+    private suspend fun openInput(app: Context, id: String) {
+        val uri = android.media.tv.TvContract.buildChannelUriForPassthroughInput(id).toString()
+        runCatching { if (Cfg.useRoot && !Adb.isConnected) Adb.tryRoot() }
+        // через root или ADB система не запрещает запуск из фона; без них обычный запуск
+        val ok = Adb.isConnected && runCatching { !Adb.shell("am start -a android.intent.action.VIEW -d '" + uri + "'").contains("Error") }.getOrDefault(false)
+        if (!ok) TvInputs.open(app, id)
+        addLog(app, "TV input: " + id)
     }
 
     /** Кнопка «Проверить сейчас»: запускает список сразу (без начальной задержки). */

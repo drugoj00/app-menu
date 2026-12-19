@@ -38,6 +38,7 @@ import java.util.Calendar
 /** Служба спецвозможностей: один из датчиков бездействия (не единственный: прошивки магнитол её нередко выключают). Содержимое экранов не читает. */
 class SaverAccess : AccessibilityService() {
     private val keysDown = HashSet<Int>()
+    private val homes by lazy { HomeKey.otherHomes(this) }
 
     override fun onServiceConnected() {
         SaverLog.init(applicationContext)
@@ -61,6 +62,8 @@ class SaverAccess : AccessibilityService() {
         if (e == null) return
         val p = e.packageName?.toString().orEmpty()
         if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            // 28.0: перехват «Домой» с задержкой: открылся чужой главный экран - через полсекунды показываем наш
+            if (HomeKey.read(this) == 2 && p in homes) Handler(Looper.getMainLooper()).postDelayed({ HomeKey.open(this) }, 500)
             if (p.isNotEmpty() && p != packageName && p != "com.android.systemui" && p != "android") {
                 SaverBus.fgPkg = p
             }
@@ -78,6 +81,11 @@ class SaverAccess : AccessibilityService() {
 
     /** Клавиша пульта: действие; если заставка показана, первое нажатие закрывает её и в приложение под ней не проходит. */
     override fun onKeyEvent(ev: KeyEvent): Boolean {
+        // 28.0: перехват «Домой» сразу (настройка «Кнопка „Домой“»): открывается наш «Дом», родной не показывается
+        if (ev.keyCode == KeyEvent.KEYCODE_HOME && !SaverBus.shown && HomeKey.read(this) == 1) {
+            if (ev.action == KeyEvent.ACTION_UP) HomeKey.open(this)
+            return true
+        }
         if (ev.action == KeyEvent.ACTION_DOWN) {
             if (SaverBus.shown) { keysDown += ev.keyCode; Handler(Looper.getMainLooper()).post { SaverBus.hide() }; return true }
             SaverBus.sig("access")

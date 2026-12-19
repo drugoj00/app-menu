@@ -150,8 +150,8 @@ class NotifService : NotificationListenerService() {
         main.postDelayed({ badgePending = false; refreshBadge() }, 100L)
     }
 
-    override fun onListenerConnected() { instance = this; refreshBadge() }
-    override fun onListenerDisconnected() { if (instance === this) instance = null; main.removeCallbacksAndMessages(null); badgePending = false; badge.intValue = 0 }
+    override fun onListenerConnected() { instance = this; refreshBadge(); HomeStore.init(applicationContext); if (WatchRecorder.on) WatchRecorder.start(applicationContext) }
+    override fun onListenerDisconnected() { WatchRecorder.stop(applicationContext); if (instance === this) instance = null; main.removeCallbacksAndMessages(null); badgePending = false; badge.intValue = 0 }
     override fun onNotificationPosted(sbn: StatusBarNotification?) { scheduleBadge() }
     override fun onNotificationRemoved(sbn: StatusBarNotification?) { scheduleBadge() }
 }
@@ -283,7 +283,25 @@ fun RecentsDialog(apps: List<Entry>, onOpen: (Entry) -> Unit, onClose: () -> Uni
 @Composable
 fun HdmiDialog(onClose: () -> Unit) {
     val ctx = LocalContext.current
-    val inputs = remember { TvInputs.list(ctx) }
+    var manage by remember { mutableStateOf(false) }
+    var rename by remember { mutableStateOf<String?>(null) }
+    TvInputs.rev.intValue
+    val inputs = TvInputs.list(ctx, all = manage)
+    val r = rename
+    if (r != null) {
+        TextDialog(stringResource(R.string.tvin_name), TvInputs.custom(ctx, r), stringResource(R.string.tvin_name_h), { v -> TvInputs.setCustom(ctx, r, v); rename = null }, { rename = null })
+        return
+    }
+    if (manage) {
+        val hidden = TvInputs.hidden(ctx)
+        val rows = ArrayList<Opt>()
+        inputs.forEach { i ->
+            rows.add(Opt(i.label, choices = ChoiceSpec(listOf(stringResource(R.string.tvin_shown), stringResource(R.string.tvin_hidden)), if (i.id in hidden) 1 else 0) { TvInputs.setHidden(ctx, i.id, it == 1) }))
+            rows.add(Opt(stringResource(R.string.tvin_rename, i.label), onClick = { rename = i.id }))
+        }
+        ListDialog(stringResource(R.string.tvin_manage), rows, { manage = false })
+        return
+    }
     val opts = if (inputs.isEmpty()) listOf(Opt(stringResource(R.string.hd_none), "", onClick = { onClose() }))
     else inputs.map { i ->
         Opt(i.label, if (i.hdmi) "HDMI" else "", onClick = {
@@ -291,7 +309,8 @@ fun HdmiDialog(onClose: () -> Unit) {
             if (!TvInputs.open(ctx, i.id)) Toast.makeText(ctx, ctx.getString(R.string.home_cant_open), Toast.LENGTH_SHORT).show()
         })
     }
-    ListDialog(stringResource(R.string.hd_title), opts, onClose, hint = if (inputs.isEmpty()) "" else stringResource(R.string.hd_hint))
+    ListDialog(stringResource(R.string.hd_title), opts, onClose, hint = if (inputs.isEmpty()) "" else stringResource(R.string.hd_hint),
+        footer = if (TvInputs.list(ctx, all = true).isEmpty()) null else Opt(stringResource(R.string.tvin_manage), onClick = { manage = true }))
 }
 
 /**

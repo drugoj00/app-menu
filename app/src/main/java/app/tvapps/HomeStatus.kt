@@ -155,6 +155,13 @@ internal fun netKind(ctx: Context): Int {
     } catch (e: Exception) { 0 }
 }
 
+/** 28.0: подключено к сети, а интернета нет (система сама проверяет это и помечает сеть как непроверенную). */
+internal fun netNoInternet(ctx: Context): Boolean = runCatching {
+    val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    val caps = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) }
+    caps != null && !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) && !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+}.getOrDefault(false)
+
 /** Есть ли подключённый внешний накопитель (флешка, карта, диск). */
 internal fun externalMounted(ctx: Context): Boolean {
     if (Build.VERSION.SDK_INT < 24) return false
@@ -188,7 +195,7 @@ internal fun statusValue(ctx: Context, s: HStatus, now: Long): SVal = if (TopApp
     SVal(if (bmp == null) HIcons.apps else null, null, TopApps.run[p] != false, bmp = bmp)
 } else when (s.id) {
     "bt" -> bluetoothOn(ctx).let { SVal(if (it) HIcons.bt else HIcons.btOff, null, it) }
-    "net" -> netKind(ctx).let { SVal(if (it == 2) HIcons.eth else if (it == 1) HIcons.wifi else if (it == 3) HIcons.mobile else HIcons.wifiOff, null, it != 0) }
+    "net" -> netKind(ctx).let { SVal(if (it != 0 && netNoInternet(ctx)) HIcons.netWarn else if (it == 2) HIcons.eth else if (it == 1) HIcons.wifi else if (it == 3) HIcons.mobile else HIcons.wifiOff, null, it != 0) }
     "vpn" -> vpnOn(ctx).let { SVal(if (it) HIcons.vpn else HIcons.vpnOff, null, it) }
     "usb" -> externalMounted(ctx).let { SVal(HIcons.usb, null, it) }
     "time" -> SVal(null, DFmt.format(clockPattern(s.opt), locale(), now), true)

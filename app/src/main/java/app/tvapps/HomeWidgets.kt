@@ -1,5 +1,6 @@
 package app.tvapps
 
+import android.widget.Toast
 import android.app.ActivityManager
 import android.content.Context
 import android.os.Environment
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -45,7 +47,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-internal val WIDGET_TYPES = listOf("weather", "clock", "bigclock", "date", "storage", "ram")
+internal val WIDGET_TYPES = listOf("weather", "clock", "bigclock", "date", "storage", "ram", "playing", "calendar", "system", "qr")
 
 /** Пустое место на месте удалённого виджета: ничего не рисуется, долгое нажатие открывает меню (там можно выбрать вид виджета). */
 const val WIDGET_EMPTY = "empty"
@@ -54,7 +56,8 @@ const val WIDGET_EMPTY = "empty"
 internal fun widgetName(type: String): String = stringResource(
     when (type) {
         "weather" -> R.string.wg_weather; "clock" -> R.string.wg_clock; "bigclock" -> R.string.wg_bigclock; "date" -> R.string.wg_date; "empty" -> R.string.wg_empty
-        "storage" -> R.string.wg_storage; "appwidget" -> R.string.wg_android; else -> R.string.wg_ram
+        "storage" -> R.string.wg_storage; "appwidget" -> R.string.wg_android
+        "playing" -> R.string.wg_playing; "calendar" -> R.string.wg_calendar; "system" -> R.string.wg_system; "qr" -> R.string.wg_qr; else -> R.string.wg_ram
     },
 )
 
@@ -76,9 +79,23 @@ internal fun widgetClick(ctx: Context, w: HWidget, refresh: () -> Unit) {
         // «Память»: ОК или щелчок мышью чистит память (как кнопка очистки), «Хранилище» открывает настройки хранилища
         "ram" -> MemoryCleaner.cleanAsync(ctx, refresh)
         "storage" -> openSys(ctx, Settings.ACTION_INTERNAL_STORAGE_SETTINGS)
+        // 28.0: ОК пультом на чужом виджете открывает его программу (касание и мышь виджет обрабатывает сам)
+        "appwidget" -> if (!openWidgetApp(ctx, w.ref)) refresh()
+        "playing" -> Media.click(ctx)
+        "calendar" -> runCatching { ctx.startActivity(android.content.Intent.makeMainSelectorActivity(android.content.Intent.ACTION_MAIN, android.content.Intent.CATEGORY_APP_CALENDAR).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .onFailure { Toast.makeText(ctx, ctx.getString(R.string.home_cant_open), Toast.LENGTH_SHORT).show() }
+        "system" -> openSys(ctx, Settings.ACTION_WIFI_SETTINGS)
         else -> refresh()
     }
 }
+
+private fun openWidgetApp(ctx: Context, ref: String): Boolean = runCatching {
+    val pkg = android.appwidget.AppWidgetManager.getInstance(ctx).getAppWidgetInfo(ref.toInt()).provider.packageName
+    val pm = ctx.packageManager
+    val i = pm.getLeanbackLaunchIntentForPackage(pkg) ?: pm.getLaunchIntentForPackage(pkg) ?: return false
+    ctx.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    true
+}.getOrDefault(false)
 
 /** Содержимое одной ячейки виджетов. */
 @Composable
@@ -91,6 +108,10 @@ internal fun WidgetBody(w: HWidget, tick: Int, refreshTick: Int, onLong: () -> U
         "date" -> DateBody()
         "appwidget" -> AppWidgetBody(w, onLong)
         "storage" -> MemBody(w.type, refreshTick)
+        "playing" -> PlayingBody(refreshTick)
+        "calendar" -> CalendarBody()
+        "system" -> SystemBody()
+        "qr" -> QrBody(w)
         else -> MemBody(w.type, refreshTick)
     }
 }
@@ -290,6 +311,9 @@ private fun WeatherBody(w: HWidget, tick: Int, refreshTick: Int) {
         val fit = fitV
         val showSun = showSunV
         val showParts = showPartsV
+        // столбик дня или часа должен влезать по высоте: строки плотные, а в низкой плитке значок и подписи мельче
+        val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+        val colFit = { lines: Int, tf: Float, icon: Float -> (bh / ((lines * tf + icon) * 1.2f * fontScale + 2f)).coerceIn(0.55f, 1f) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.width(if (daysFit > 0 || showDesc) leftW.dp else mw), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (wide) WxIcon(wd.code, (bh * 0.50f).coerceIn(40f, 64f))
@@ -318,10 +342,14 @@ private fun WeatherBody(w: HWidget, tick: Int, refreshTick: Int) {
             if (mode == 1 && wd.hours.isNotEmpty() && daysFit > 0) Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 // почасовой прогноз: каждый [hourStep]-й час от ближайшего, столько колонок, сколько выбрано дней и помещается
                 wd.hours.filterIndexed { i, _ -> i % s.hourStep.coerceAtLeast(1) == 0 }.take(daysFit).forEach { hr ->
-                    val tf = minOf(15f * k, dayW / 3.1f).coerceAtLeast(9f)
+                    val tf0 = minOf(15f * k, dayW / 3.1f).coerceAtLeast(9f)
+                    val icon0 = if (wide) minOf((bh * 0.16f).coerceIn(18f, 30f), dayW * 0.6f) else minOf(15f, dayW * 0.6f).coerceAtLeast(11f)
+                    val c = colFit(2 + (if (s.hWind) 1 else 0) + (if (s.hPop && hr.pop != Weather.NA) 1 else 0), tf0, icon0)
+                    val tf = tf0 * c
+                    val ts = ts.copy(lineHeight = (tf * 1.2f).sp)
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(if (dayW >= 44f) hr.label + ":00" else hr.label, color = s.col(s.cInfo, t.sub), fontSize = tf.sp, maxLines = 1, softWrap = false, style = ts)
-                        WxIcon(hr.code, (if (wide) minOf((bh * 0.16f).coerceIn(18f, 30f), dayW * 0.6f) else minOf(15f, dayW * 0.6f).coerceAtLeast(11f)))
+                        Box(Modifier.height(with(androidx.compose.ui.platform.LocalDensity.current) { (icon0 * c * 1.2f).sp.toDp() }), contentAlignment = Alignment.Center) { WxIcon(hr.code, icon0 * c, (icon0 * c * 1.2f).sp) }
                         Text(WxUnits.tempShort(hr.temp, s), color = if (hr.temp < 0 && s.cNeg != 0L) s.col(s.cNeg, t.text) else s.col(s.cTemp, t.text), fontSize = tf.sp, maxLines = 1, softWrap = false, style = ts)
                         if (s.hWind) Text("${WxUnits.wind(hr.wind, s)}", color = if (s.cInfo != 0L) s.col(s.cInfo, t.hint) else t.hint, fontSize = (tf * 0.85f).sp, maxLines = 1, softWrap = false, style = ts)
                         if (s.hPop && hr.pop != Weather.NA) Text("💧${hr.pop}%", color = if (s.cInfo != 0L) s.col(s.cInfo, t.hint) else t.hint, fontSize = (tf * 0.85f).sp, maxLines = 1, softWrap = false, style = ts)
@@ -329,10 +357,14 @@ private fun WeatherBody(w: HWidget, tick: Int, refreshTick: Int) {
                 }
             } else if (daysFit > 0) Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 wd.days.take(daysFit).forEach { d ->
-                    val tf = minOf(15f * k, dayW / 3.1f).coerceAtLeast(9f)
+                    val tf0 = minOf(15f * k, dayW / 3.1f).coerceAtLeast(9f)
+                    val icon0 = if (wide) minOf((bh * 0.16f).coerceIn(18f, 30f), dayW * 0.6f) else minOf(15f, dayW * 0.6f).coerceAtLeast(11f)
+                    val c = colFit(if (dayW < 44f) 3 else 2, tf0, icon0)
+                    val tf = tf0 * c
+                    val ts = ts.copy(lineHeight = (tf * 1.2f).sp)
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(d.label, color = s.col(s.cInfo, t.sub), fontSize = tf.sp, maxLines = 1, style = ts)
-                        WxIcon(d.code, (if (wide) minOf((bh * 0.16f).coerceIn(18f, 30f), dayW * 0.6f) else minOf(15f, dayW * 0.6f).coerceAtLeast(11f)))
+                        Box(Modifier.height(with(androidx.compose.ui.platform.LocalDensity.current) { (icon0 * c * 1.2f).sp.toDp() }), contentAlignment = Alignment.Center) { WxIcon(d.code, icon0 * c, (icon0 * c * 1.2f).sp) }
                         // в узкой плитке максимум и минимум ставятся столбиком, чтобы значения соседних дней не слипались
                         val maxC = if (d.max < 0 && s.cNeg != 0L) s.col(s.cNeg, t.text) else s.col(s.cTemp, t.text)
                         val minC = if (d.min < 0 && s.cNeg != 0L) s.col(s.cNeg, t.hint) else s.col(s.cInfo, t.hint)
@@ -410,8 +442,8 @@ private fun AppWidgetBody(w: HWidget, onLong: () -> Unit) {
 
 /** Значок погоды: эмодзи, а туман рисуется сам (системный эмодзи тумана - квадратная картинка): облако и три полосы. [sp] - размер как у текста. */
 @Composable
-internal fun WxIcon(code: Int, sp: Float) {
-    if (code != 45 && code != 48) { Text(WeatherData.emoji(code), fontSize = sp.sp, maxLines = 1); return }
+internal fun WxIcon(code: Int, sp: Float, line: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified) {
+    if (code != 45 && code != 48) { Text(WeatherData.emoji(code), fontSize = sp.sp, maxLines = 1, style = if (line == androidx.compose.ui.unit.TextUnit.Unspecified) androidx.compose.material3.LocalTextStyle.current else androidx.compose.material3.LocalTextStyle.current.copy(lineHeight = line)); return }
     val d = androidx.compose.ui.platform.LocalDensity.current
     val side = with(d) { (sp * 0.95f).sp.toDp() }
     androidx.compose.foundation.Canvas(Modifier.size(side)) {

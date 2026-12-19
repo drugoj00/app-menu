@@ -216,6 +216,7 @@ object Cfg {
         uiMul = sp.getFloat("ui_mul", 1f).coerceIn(0.5f, 2f)
         clickSound = sp.getBoolean("click_sound", true)
         backToStart = sp.getBoolean("back_to_start", true)
+        rowLoop = sp.getBoolean("row_loop", false)
         textMul = sp.getFloat("text_mul", 1f).coerceIn(0.7f, 2f)
         instSaved = sp.getString("inst_saved", "") ?: ""
         autoUpdHours = sp.getInt("auto_upd_hours", 24).let { if (it == 6 || it == 24 || it == 72) it else 24 }
@@ -375,6 +376,10 @@ object Cfg {
     }
     fun changeUiMul(v: Float) { uiMul = (Math.round(v.coerceIn(0.5f, 2f) * 20) / 20f); sp.edit().putFloat("ui_mul", uiMul).apply() }
     fun changeTextMul(v: Float) { textMul = (Math.round(v.coerceIn(0.7f, 2f) * 20) / 20f); sp.edit().putFloat("text_mul", textMul).apply() }
+    /** 28.0: «вправо» с последней плитки строки ведёт на первую и наоборот. */
+    var rowLoop by androidx.compose.runtime.mutableStateOf(false)
+        private set
+    fun changeRowLoop(v: Boolean) { rowLoop = v; sp.edit().putBoolean("row_loop", v).apply() }
     fun changeBackToStart(v: Boolean) { backToStart = v; sp.edit().putBoolean("back_to_start", v).apply() }
     fun changeClickSound(v: Boolean) { clickSound = v; sp.edit().putBoolean("click_sound", v).apply() }
     fun changeAskInstaller(v: Boolean) { askInstaller = v; sp.edit().putBoolean("inst_ask", v).apply() }

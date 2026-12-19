@@ -52,7 +52,7 @@ import java.io.File
  */
 object FilePick {
     private val IMG = setOf("jpg", "jpeg", "png", "webp", "bmp", "gif")
-    private val VID = setOf("mp4", "mkv", "webm", "mov", "3gp", "m4v", "avi", "gif")
+    private val VID = setOf("mp4", "mkv", "webm", "mov", "3gp", "m4v", "avi", "ts", "m2ts", "mts", "flv", "mpg", "mpeg", "gif")
 
     private fun roots(): List<File> {
         val base = Environment.getExternalStorageDirectory()
@@ -76,7 +76,10 @@ object FilePick {
                 else if (f.isDirectory && depth < 2 && !f.name.startsWith(".")) walk(f, depth + 1)
             }
         }
-        roots().filter { it.isDirectory }.forEach { walk(it, 0) }
+        // память не различает регистр: «Обои» и «обои» (wallpaper и Wallpaper) - одна папка, иначе каждый файл шёл дважды
+        roots().filter { it.isDirectory }
+            .distinctBy { d -> runCatching { android.system.Os.stat(d.path).let { "${it.st_dev}:${it.st_ino}" } }.getOrDefault(d.path) }
+            .forEach { walk(it, 0) }
         val all = out.values.toList()
         return if (ctx != null && WallRes.on(ctx)) WallRes.sorted(ctx, all) else all
     }

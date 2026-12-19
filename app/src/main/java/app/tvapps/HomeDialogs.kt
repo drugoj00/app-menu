@@ -101,6 +101,18 @@ internal fun HomeDialogs(
         is Dlg.WidgetRestore -> HdWidgetRestore(dlg, e)
         is Dlg.AppWidgetPick -> HdAppWidgetPick(dlg, e)
         Dlg.Empty -> HdEmpty(e)
+        is Dlg.PickFolder -> {
+            val opts = Cfg.folders.map { f -> Opt(f.name) { HomeStore.addItem(dlg.rowId, HItem(HomeStore.newId("i"), "folder", f.id, mode = HomeStore.row(dlg.rowId)?.itemMode ?: "banner")); close() } } +
+                Opt(stringResource(R.string.folder_new_home)) { setDlg(Dlg.NewFolder(dlg.rowId)) }
+            ListDialog(stringResource(R.string.add_folder), opts, close)
+        }
+        is Dlg.NewFolder -> NewHomeFolderDialog(apps, { id -> HomeStore.addItem(dlg.rowId, HItem(HomeStore.newId("i"), "folder", id, mode = HomeStore.row(dlg.rowId)?.itemMode ?: "banner")); close() }, close)
+        is Dlg.OpenFolder -> {}
+        is Dlg.RowTemplates -> RowTemplatesDialog(dlg.rowId) { setDlg(Dlg.RowD(dlg.rowId)) }
+        Dlg.Screens -> ScreensDialog(apps, close)
+        Dlg.LookShare -> LookShareDialog(close)
+        is Dlg.Shortcut -> ShortcutDialog(dlg.rowId, apps, close)
+        is Dlg.WidgetQr -> WidgetQrDialog(HomeStore.row(dlg.rowId)?.slots?.getOrNull(dlg.slot)?.ref.orEmpty(), { v -> HomeStore.updateSlot(dlg.rowId, dlg.slot) { it.copy(ref = v) }; close() }, close)
         Dlg.Screen -> HomeScreenDialog(setDlg, close, disableHome)
         is Dlg.MoveToRow -> HdMoveToRow(dlg, e)
         is Dlg.WidgetCity -> HdWidgetCity(dlg, e)
@@ -111,7 +123,7 @@ internal fun HomeDialogs(
         Dlg.Alarms -> AlarmsDialog(setDlg) { setDlg(Dlg.Order) }
         is Dlg.AlarmEdit -> AlarmEditDialog(dlg.id, setDlg)
         is Dlg.TopItem -> HdTopItem(dlg, e)
-        Dlg.Bg -> BgDialogHost(false) { setDlg(Dlg.Top) }
+        is Dlg.Bg -> BgDialogHost(false) { setDlg(dlg.back) }      // «Назад» ведёт туда, откуда открыли
         is Dlg.AppActions -> HdAppActions(dlg, e)
         is Dlg.BannerStyle -> HdBannerStyle(dlg, e)
         is Dlg.BannerOffer -> HdBannerOffer(dlg, e)
@@ -307,6 +319,16 @@ private fun HdRowD(dlg: Dlg.RowD, e: HdEnv) {
                         }
                     }
                 }
+                if (row.kind == "apps" || row.kind == "cards") add(Opt(stringResource(R.string.row_big), onOff(row.big, on, off), onClick = { upd { it.copy(big = !it.big) } }))
+                if (row.kind == "apps") {
+                    val packs = remember { listOf("" to "") + IconPacks.installed(ctx) }
+                    val pi = packs.indexOfFirst { it.first == row.pack }.coerceAtLeast(0)
+                    fun go(n: Int) { upd { it.copy(pack = packs[(pi + n + packs.size) % packs.size].first) } }
+                    if (packs.size > 1) add(Opt(stringResource(R.string.row_pack), if (pi == 0) stringResource(R.string.row_pack_same) else packs[pi].second, { go(-1) }, { go(1) }, onClick = { go(1) }))
+                }
+                add(Opt(stringResource(R.string.row_top), "${row.top}", { upd { it.copy(top = (it.top - 10).coerceAtLeast(0)) } }, { upd { it.copy(top = (it.top + 10).coerceAtMost(600)) } }, range = 0..600))
+                add(Opt(stringResource(R.string.row_look_all)) { RowLook.toAll(row.id); Toast.makeText(ctx, ctx.getString(R.string.row_look_all_ok), Toast.LENGTH_SHORT).show() })
+                add(Opt(stringResource(R.string.tpl_title) + "…") { setDlg(Dlg.RowTemplates(row.id)) })
                 // фон строки как у дока (просьба владелицы 26.11.2026): нет, стекло прозрачное, стекло матовое, тёмный
                 val bgNames = listOf(R.string.row_bg_0, R.string.row_bg_1, R.string.row_bg_2, R.string.row_bg_3).map { stringResource(it) }
                 add(Opt(stringResource(R.string.row_bg), bgNames[row.bgMode.coerceIn(0, 3)], onClick = { upd { it.copy(bgMode = (it.bgMode + 1) % 4) } }))
@@ -378,6 +400,8 @@ private fun HdAddItem(dlg: Dlg.AddItem, e: HdEnv) {
             stringResource(R.string.add_item_title),
             listOf(
                 Opt(stringResource(R.string.add_app)) { setDlg(Dlg.PickApps(dlg.rowId)) },
+                Opt(stringResource(R.string.add_folder)) { setDlg(Dlg.PickFolder(dlg.rowId)) },
+                Opt(stringResource(R.string.add_shortcut)) { setDlg(Dlg.Shortcut(dlg.rowId)) },
                 Opt(stringResource(R.string.add_hdmi)) { setDlg(Dlg.PickHdmi(dlg.rowId)) },
                 Opt(stringResource(R.string.home_all_btn)) { HomeStore.addItem(dlg.rowId, HItem(HomeStore.newId("i"), "menu")); close() },
                 Opt(stringResource(R.string.settings)) { HomeStore.addItem(dlg.rowId, HItem(HomeStore.newId("i"), "settings")); close() },
@@ -670,7 +694,7 @@ private fun HdWidgetType(dlg: Dlg.WidgetType, e: HdEnv) {
                             val w0 = it.copy(type = ty, n = if (ty == "weather") 5 else 0, ref = "", prov = "")
                             if (ty == "bigclock") w0.copy(n = 75, flag = true, fs = 100, style = "") else if (HomeStore.digitalDefault && (ty == "clock" || ty == "weather")) applyPreset(w0, 1) else w0
                         }
-                        setDlg(Dlg.WidgetD(dlg.rowId, dlg.slot))
+                        setDlg(if (ty == "qr") Dlg.WidgetQr(dlg.rowId, dlg.slot) else Dlg.WidgetD(dlg.rowId, dlg.slot))
                     }
                 } + Opt(stringResource(R.string.wg_android), if (curSlot?.type == "appwidget") "✓" else "") { setDlg(Dlg.AppWidgetPick(dlg.rowId, dlg.slot)) },
                 { setDlg(Dlg.WidgetD(dlg.rowId, dlg.slot)) },
@@ -730,7 +754,9 @@ private fun HdEmpty(e: HdEnv) {
                 Opt(stringResource(R.string.d_program_settings)) { openAppSettings() },
                 Opt(stringResource(R.string.d_screen)) { setDlg(Dlg.Screen) },
                 Opt(stringResource(R.string.top_hub)) { setDlg(Dlg.Top) },
-                Opt(stringResource(R.string.bg_title)) { setDlg(Dlg.Bg) },
+                Opt(stringResource(R.string.bg_title)) { setDlg(Dlg.Bg(Dlg.Empty)) },
+                Opt(stringResource(R.string.scr_title)) { setDlg(Dlg.Screens) },
+                Opt(stringResource(R.string.look_share)) { setDlg(Dlg.LookShare) },
                 Opt(stringResource(R.string.wifi_title) + "…") { close(); WifiReceive.open = true },
             )
             ListDialog(stringResource(R.string.empty_title), opts, close, footer = updatesFooter)
@@ -874,7 +900,7 @@ private fun HdTop(e: HdEnv) {
         add(Opt(stringResource(R.string.voice_bind_key), Voice.keyName(Voice.customCode(ctx)).ifEmpty { stringResource(R.string.voice_key_default) }, onClick = { Voice.capturing.value = true; close() }))
         add(Opt(stringResource(R.string.sel_glow), stringResource(when (Cfg.selGlow) { "weak" -> R.string.glow_weak; "strong" -> R.string.glow_strong; else -> R.string.glow_none }),
             onClick = { Cfg.changeSelGlow(when (Cfg.selGlow) { "none" -> "weak"; "weak" -> "strong"; else -> "none" }) }))
-        add(Opt(stringResource(R.string.bg_title)) { setDlg(Dlg.Bg) })
+        add(Opt(stringResource(R.string.bg_title)) { setDlg(Dlg.Bg(Dlg.Top)) })
         add(Opt(stringResource(R.string.d_screen)) { setDlg(Dlg.Screen) })
         add(Opt(stringResource(R.string.d_program_settings)) { openAppSettings() })      // настройки программы
     }
@@ -1070,6 +1096,29 @@ internal fun BgDialogHost(menu: Boolean, onClose: () -> Unit) {
     videoWarn?.let { w -> VideoWarnDialog(onYes = { videoWarn = null; w() }, onNo = { videoWarn = null }) }
     val bg = cur()
     when (step) {
+        "folder" -> {
+            // вернулись из системного разрешения: список читается заново
+            val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+            val back = remember { androidx.compose.runtime.mutableIntStateOf(0) }
+            androidx.compose.runtime.DisposableEffect(owner) {
+                val obs = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) back.intValue++ }
+                owner.lifecycle.addObserver(obs)
+                onDispose { owner.lifecycle.removeObserver(obs) }
+            }
+            val dirs by androidx.compose.runtime.produceState<List<Pair<java.io.File, Int>>?>(null, back.intValue) { value = withContext(Dispatchers.IO) { Storage.grant(ctx); FolderWalls.folders(ctx) } }
+            val l = dirs
+            val opts = when {
+                l == null -> listOf(Opt(stringResource(R.string.working)) {})
+                l.isEmpty() && !Storage.hasAccess(ctx) -> listOf(Opt(stringResource(R.string.bg_folder_access)) { Storage.ask(ctx) })
+                l.isEmpty() -> listOf(Opt(stringResource(R.string.bg_folder_none)) { step = "main" })
+                else -> l.map { (d, n) ->
+                    Opt(d.name + " (" + n + ")", if (bg.type == "folder" && bg.folder == d.path) "✓" else d.parent.orEmpty().removePrefix("/storage/emulated/0").ifEmpty { "/" }) {
+                        put(bg.copy(type = "folder", folder = d.path)); WallNet.put(ctx, "mode_" + (if (menu) "menu" else "home"), "off"); step = "main"
+                    }
+                }
+            }
+            ListDialog(stringResource(R.string.bg_folder_pick), opts, { step = "main" }, stringResource(R.string.bg_folder_hint))
+        }
         "net" -> WallNetDialog(if (menu) "menu" else "home", onOwn = { step = "main"; pick("image") }, onOwnVideo = { step = "main"; pick("video") }, onClose = { step = "main" })
         "color" -> {
             val presets = listOf(
@@ -1088,7 +1137,8 @@ internal fun BgDialogHost(menu: Boolean, onClose: () -> Unit) {
         else -> {
             val typeName = when (bg.type) {
                 "color" -> stringResource(R.string.bg_color); "gradient" -> stringResource(R.string.bg_gradient); "image" -> stringResource(R.string.bg_image)
-                "video" -> stringResource(R.string.bg_video); "anim" -> stringResource(R.string.bg_anim); else -> stringResource(R.string.bg_none)
+                "video" -> stringResource(R.string.bg_video); "anim" -> stringResource(R.string.bg_anim)
+                "folder" -> stringResource(R.string.bg_folder); "system" -> stringResource(R.string.bg_system); else -> stringResource(R.string.bg_none)
             }
             val opts = buildList {
                 add(Opt(stringResource(R.string.bg_none), if (bg.type == "none") "✓" else "") { put(bg.copy(type = "none")) })
@@ -1098,11 +1148,33 @@ internal fun BgDialogHost(menu: Boolean, onClose: () -> Unit) {
                 add(Opt(stringResource(R.string.bg_net), "") { step = "net" })
                 add(Opt(stringResource(R.string.bg_video), if (bg.type == "video") "✓" else "") { pick("video") })
                 add(Opt(stringResource(R.string.bg_anim), if (bg.type == "anim") "✓" else "") { pick("anim") })
-                if (bg.type == "image" || bg.type == "video" || bg.type == "anim")
+                add(Opt(stringResource(R.string.bg_folder), if (bg.type == "folder") "✓ " + java.io.File(bg.folder).name else "") { step = "folder" })
+                if (!menu) add(Opt(stringResource(R.string.bg_system), if (bg.type == "system") "✓" else "") { put(bg.copy(type = "system")); WallNet.put(ctx, "mode_home", "off") })
+                if (bg.type == "system") add(Opt(stringResource(R.string.bg_system_pick)) {
+                    val tries = listOf(
+                        android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SET_WALLPAPER), ctx.getString(R.string.bg_system_pick)),
+                        android.content.Intent(android.app.WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER),
+                    )
+                    if (tries.none { i -> ctx.packageManager.resolveActivity(if (i.action == android.content.Intent.ACTION_CHOOSER) android.content.Intent(android.content.Intent.ACTION_SET_WALLPAPER) else i, 0) != null && runCatching { ctx.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess })
+                        Toast.makeText(ctx, ctx.getString(R.string.bg_system_none), Toast.LENGTH_LONG).show()
+                })
+                if (bg.type == "folder") {
+                    val names = listOf(R.string.ev_video, R.string.ev_resume, R.string.ev_1m, R.string.ev_5m, R.string.ev_15m, R.string.ev_30m, R.string.ev_1h, R.string.ev_3h, R.string.ev_1d)
+                    val i = FolderWalls.EVERY.indexOf(bg.every).coerceAtLeast(0)
+                    fun go(d: Int) { put(bg.copy(every = FolderWalls.EVERY[(i + d + names.size) % names.size])) }
+                    add(Opt(stringResource(R.string.bg_every), stringResource(names[i]), { go(-1) }, { go(1) }, onClick = { go(1) }))
+                    add(Opt(stringResource(R.string.bg_order), stringResource(if (bg.shuffle) R.string.bg_order_rnd else R.string.bg_order_seq), onClick = { put(bg.copy(shuffle = !bg.shuffle)) }))
+                }
+                if (bg.type == "video" || bg.type == "folder") add(Opt(stringResource(R.string.bg_sound), if (bg.sound == 0) stringResource(R.string.off) else "${bg.sound}%",
+                    { put(bg.copy(sound = (bg.sound - 10).coerceAtLeast(0))) }, { put(bg.copy(sound = (bg.sound + 10).coerceAtMost(100))) },
+                    onClick = { put(bg.copy(sound = if (bg.sound == 0) 50 else 0)) }))
+                if (bg.type == "video" || bg.type == "folder") add(Opt(stringResource(R.string.bg_heavy), stringResource(if (bg.heavy) R.string.bg_heavy_soft else R.string.bg_heavy_still),
+                    onClick = { put(bg.copy(heavy = !bg.heavy)) }))
+                if (bg.type == "image" || bg.type == "video" || bg.type == "anim" || bg.type == "folder")
                     add(Opt(stringResource(R.string.bg_fit), if (bg.fit == "stretch") stringResource(R.string.bg_fit_stretch) else stringResource(R.string.bg_fit_crop),
                         onClick = { put(bg.copy(fit = if (bg.fit == "stretch") "crop" else "stretch")) }))
                 // размытие картинки и видео: дешёвое (уменьшенное чтение), на слабых устройствах нагрузки не добавляет
-                if (bg.type == "image" || bg.type == "video" || bg.type == "anim") add(Opt(stringResource(R.string.bg_blur), "${bg.blur}%",
+                if (bg.type == "image" || bg.type == "video" || bg.type == "anim" || bg.type == "folder") add(Opt(stringResource(R.string.bg_blur), "${bg.blur}%",
                     { put(bg.copy(blur = (bg.blur - 5).coerceAtLeast(0))) }, { put(bg.copy(blur = (bg.blur + 5).coerceAtMost(100))) }))
                 if (!menu && bg.type == "image" && DepthCut.supported) {
                     val has = remember(DepthCut.ver) { DepthCut.ready(ctx) }
@@ -1132,8 +1204,12 @@ internal fun BgDialogHost(menu: Boolean, onClose: () -> Unit) {
                 })
                 if (bg.type != "none") add(Opt(stringResource(R.string.bg_dim), "${bg.dim}%",
                     { put(bg.copy(dim = (bg.dim - 1).coerceAtLeast(0))) }, { put(bg.copy(dim = (bg.dim + 1).coerceAtMost(80))) }))
+                if (!menu && bg.type != "none") {
+                    add(Opt(stringResource(R.string.bg_card), stringResource(if (bg.card) R.string.on else R.string.off), onClick = { put(bg.copy(card = !bg.card)) }))
+                    add(Opt(stringResource(R.string.bg_soft), stringResource(if (bg.soft) R.string.on else R.string.off), onClick = { put(bg.copy(soft = !bg.soft)) }))
+                }
             }
-            ListDialog(stringResource(if (menu) R.string.bg_menu_title else R.string.bg_title) + ": " + typeName, opts, onClose, stringResource(R.string.bg_hint))
+            ListDialog(stringResource(if (menu) R.string.bg_menu_title else R.string.bg_title).trimEnd('.', '…') + ": " + typeName, opts, onClose, stringResource(R.string.bg_hint))
         }
     }
 }
@@ -1216,7 +1292,7 @@ private fun HomeScreenDialog(setDlg: (Dlg?) -> Unit, close: () -> Unit, disableH
 
                     icon = homeRingSwatch),
 
-                Opt(stringResource(R.string.bg_title)) { setDlg(Dlg.Bg) },
+                Opt(stringResource(R.string.bg_title)) { setDlg(Dlg.Bg(Dlg.Screen)) },
 
                 Opt(if (sureReset) stringResource(R.string.screen_reset_sure) else stringResource(R.string.screen_reset), danger = true) {
 

@@ -314,6 +314,14 @@ object SaverGuard {
         }
     }
 
+    /** 28.0: включает нашу службу спецвозможностей не ради заставки (перехват «Домой»), если на это есть права (ADB/root). */
+    fun enableAccess(ctx: Context) {
+        val c = ctx.applicationContext
+        if (SaverPerm.accessListed(c)) return
+        if (!SaverPerm.secure(c) && SaverPerm.control()) SaverPerm.grant(c, "secure")
+        writeAccess(c, AccessSync.enabledNow(c) + SaverPerm.accessComp(c))
+    }
+
     private fun writeAccess(c: Context, list: Set<String>): Boolean {
         val joined = list.joinToString(":")
         if (SaverPerm.secure(c)) {

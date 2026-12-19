@@ -129,7 +129,21 @@ internal object TvInputOrder {
 }
 
 object TvInputs {
-    fun list(ctx: Context): List<TvIn> = runCatching {
+    private fun sp(c: Context) = c.applicationContext.getSharedPreferences("tvapps", Context.MODE_PRIVATE)
+    val rev = androidx.compose.runtime.mutableIntStateOf(0)
+    fun hidden(c: Context): Set<String> = sp(c).getStringSet("tvin_hidden", emptySet()).orEmpty()
+    fun setHidden(c: Context, id: String, v: Boolean) { sp(c).edit().putStringSet("tvin_hidden", hidden(c).let { if (v) it + id else it - id }).apply(); rev.intValue++ }
+    fun custom(c: Context, id: String): String = sp(c).getString("tvin_name_" + id, "").orEmpty()
+    fun setCustom(c: Context, id: String, name: String) { sp(c).edit().apply { if (name.isBlank()) remove("tvin_name_" + id) else putString("tvin_name_" + id, name.trim()) }.apply(); rev.intValue++ }
+    /** Вход, который открывается после включения устройства (пусто - никакой). */
+    fun bootInput(c: Context): String = sp(c).getString("tvin_boot", "").orEmpty()
+    fun setBootInput(c: Context, id: String) { sp(c).edit().putString("tvin_boot", id).apply(); rev.intValue++ }
+
+    /** Входы для показа: со своими названиями, без скрытых ([all] = вместе со скрытыми, для настройки). */
+    fun list(ctx: Context, all: Boolean = false): List<TvIn> = raw(ctx).filter { all || it.id !in hidden(ctx) }
+        .map { i -> custom(ctx, i.id).let { n -> if (n.isEmpty()) i else i.copy(label = n) } }
+
+    private fun raw(ctx: Context): List<TvIn> = runCatching {
         val m = ctx.getSystemService(Context.TV_INPUT_SERVICE) as android.media.tv.TvInputManager
         m.tvInputList.filter { it.type == android.media.tv.TvInputInfo.TYPE_HDMI || it.isPassthroughInput }
             .map { Triple(it, it.loadLabel(ctx)?.toString().orEmpty().ifBlank { it.id }, it.type) }

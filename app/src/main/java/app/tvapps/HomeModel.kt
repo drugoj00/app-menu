@@ -102,6 +102,12 @@ data class HRow(
     val align: Int = 0,
     /** 26.11.2026 (владелица): новые элементы строки берут оформление (скругление, фон, тень, обводка) у остальных элементов этой строки */
     val inherit: Boolean = true,
+    /** 28.0: первая плитка крупная, остальные в две линии. */
+    val big: Boolean = false,
+    /** 28.0: отступ перед строкой, dp (чтобы опустить строки и открыть фон). */
+    val top: Int = 0,
+    /** 28.0: набор значков этой строки (пусто: как в программе). */
+    val pack: String = "",
 )
 
 /** Значок состояния в верхней полоске: bt, net, usb, time, date. */
@@ -168,6 +174,27 @@ data class HBg(
     val fly: Int = Flyers.MONEY,
     /** Летающие предметы включены. По умолчанию выключены: это на любителя. */
     val flyOn: Boolean = false,
+    /** 28.0: громкость звука видео-фона, % (0: без звука). */
+    val sound: Int = 0,
+    /** 28.0: размытие фона, когда «Дом» прокручен вниз. */
+    val soft: Boolean = false,
+    /** 28.0: фоном становится картинка выбранной карточки фильма. */
+    val card: Boolean = false,
+    /** 28.0: тип «folder»: папка, как часто менять (см. FolderWalls.EVERY) и вперемешку ли. */
+    val folder: String = "",
+    val every: Int = 0,
+    val shuffle: Boolean = false,
+    /** 28.0: крупное видео без аппаратного декодера играть программно (по умолчанию вместо него кадр). */
+    val heavy: Boolean = false,
+)
+
+internal fun HBg.toJson(): JSONObject = JSONObject().put("t", type).put("c", color).put("f", fit).put("d", dim).put("b", blur).put("x3", d3).put("fl", fly).put("fo", flyOn)
+    .put("sn", sound).put("sf", soft).put("cb", card).put("fp", folder).put("ev", every).put("sh", shuffle).put("hv", heavy)
+
+internal fun bgFromJson(b: JSONObject): HBg = HBg(
+    b.optString("t", "none"), b.optLong("c", 0xFF0B0B10), b.optString("f", "crop"), b.optInt("d"), b.optInt("b"), d3 = b.optBoolean("x3"),
+    fly = b.optInt("fl", Flyers.MONEY).coerceIn(Flyers.MONEY, Flyers.KINDS - 1), flyOn = b.optBoolean("fo"), sound = b.optInt("sn").coerceIn(0, 100),
+    soft = b.optBoolean("sf"), card = b.optBoolean("cb"), folder = b.optString("fp"), every = b.optInt("ev"), shuffle = b.optBoolean("sh"), heavy = b.optBoolean("hv"),
 )
 
 /** rowGap: расстояние между строками «Дома», dp. */
@@ -185,7 +212,7 @@ private fun JSONObject.toItem() = HItem(
 private fun HWidget.toJson() = JSONObject().put("t", type).put("c", city).put("n", n).put("f", flag).put("r", ref).put("fs", fs).put("wt", wt).put("rd", radius).put("bw", borderW).put("bc", borderC).put("bh", borderHover).put("p", prov).put("st", style)
 private fun JSONObject.toWidget() = HWidget(optString("t", "weather"), optString("c"), optInt("n", 5), optBoolean("f", true), optString("r"), optInt("fs", 100), optInt("wt", 100), optInt("rd", 16), optInt("bw"), optLong("bc"), optBoolean("bh"), optString("p"), optString("st"))
 
-private fun HRow.toJson() = JSONObject().put("id", id).put("t", title).put("st", showTitle).put("k", kind)
+private fun HRow.toJson() = JSONObject().put("id", id).put("t", title).put("st", showTitle).put("k", kind).put("bf", big).put("tp", top).put("pk", pack)
     .put("it", JSONArray(items.map { it.toJson() })).put("a", auto).put("c", count).put("s", size).put("as", aspect)
     .put("sl", JSONArray(slots.map { it.toJson() })).put("lb", labels).put("im", itemMode).put("gp", gap).put("ft", fit).put("wr", wrap).put("pl", perLine).put("sp", JSONArray(spare.map { it.toJson() })).put("ow", outW).put("oc", outC).put("or", outR).put("bm", bgMode).put("al", align).put("inh", inherit)
 
@@ -197,14 +224,14 @@ private fun JSONObject.toRow(): HRow {
         optInt("c", 10), optInt("s", 72), optString("as", "16:9"), sl, optBoolean("lb", true), optString("im", "banner"),
         optInt("gp", 8), optBoolean("ft", true), optBoolean("wr", false), optInt("pl", 0),
         optJSONArray("sp")?.let { a -> (0 until a.length()).map { a.getJSONObject(it).toWidget() } } ?: emptyList(),
-        outW = optInt("ow", 0), outC = optLong("oc", 0L), outR = optInt("or", 12), bgMode = optInt("bm", 0).coerceIn(0, 3), align = optInt("al", 0).coerceIn(0, 3), inherit = optBoolean("inh", true),
+        outW = optInt("ow", 0), outC = optLong("oc", 0L), outR = optInt("or", 12), bgMode = optInt("bm", 0).coerceIn(0, 3), align = optInt("al", 0).coerceIn(0, 3), inherit = optBoolean("inh", true), big = optBoolean("bf"), top = optInt("tp", 0).coerceIn(0, 600), pack = optString("pk"),
     )
 }
 
 private fun HLayout.toJson() = JSONObject()
     .put("v", 1).put("rg", rowGap)
     .put("voice", top.voice).put("big", top.big).put("search", top.search).put("menu", top.menu).put("recent", top.recent).put("hdmi", top.hdmi).put("clean", top.clean).put("ord", JSONArray(top.order)).put("sc", top.scale).put("sty", top.style).put("pa", top.plateAlpha).put("si", top.searchIcon).put("wxb", top.weather).put("cp", top.cleanPlate).put("sl", top.searchLast)
-    .put("bg", JSONObject().put("t", bg.type).put("c", bg.color).put("f", bg.fit).put("d", bg.dim).put("b", bg.blur).put("x3", bg.d3).put("fl", bg.fly).put("fo", bg.flyOn))
+    .put("bg", bg.toJson())
     .put("st", JSONArray(top.status.map { JSONObject().put("id", it.id).put("v", it.visible).put("o", it.opt) }))
     .put("rows", JSONArray(rows.map { it.toJson() }))
 
@@ -224,7 +251,7 @@ private fun parseLayout(s: String): HLayout? = runCatching {
     val st1 = if (others.isEmpty()) st else if (ti >= 0) st.take(ti) + others + st.drop(ti) else st + others
     val stFull = if (newNotif.isEmpty()) st1 else newNotif + st1
     val b = j.optJSONObject("bg")
-    val bg = if (b == null) HBg() else HBg(b.optString("t", "none"), b.optLong("c", 0xFF0B0B10), b.optString("f", "crop"), b.optInt("d"), b.optInt("b"), d3 = b.optBoolean("x3"), fly = b.optInt("fl", Flyers.MONEY).coerceIn(Flyers.MONEY, Flyers.KINDS - 1), flyOn = b.optBoolean("fo"))
+    val bg = if (b == null) HBg() else bgFromJson(b)
     HLayout(HTop(j.optBoolean("voice", true), stFull, j.optBoolean("big", true), j.optBoolean("search", true), true, j.optBoolean("recent", true), j.optBoolean("hdmi", true), j.optBoolean("clean", true),
         order = (j.optJSONArray("ord")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList()), scale = j.optInt("sc", 100).coerceIn(50, 200), style = j.optInt("sty", 0).coerceIn(0, 2), plateAlpha = j.optInt("pa", 45).coerceIn(0, 100), searchIcon = j.optBoolean("si"), weather = j.optBoolean("wxb"), cleanPlate = j.optBoolean("cp", true), searchLast = j.optInt("sl", 1).coerceIn(1, 3)), rows, bg, j.optInt("rg", 8))
 }.getOrNull()
@@ -246,13 +273,13 @@ object HomeStore {
 
     fun changeMenuBg(b: HBg) {
         menuBg = b
-        sp.edit().putString("menu_bg", JSONObject().put("t", b.type).put("c", b.color).put("f", b.fit).put("d", b.dim).put("b", b.blur).toString()).apply()
+        sp.edit().putString("menu_bg", b.toJson().toString()).apply()
         dirty = true
     }
 
     private fun loadMenuBg() {
         val j = runCatching { JSONObject(sp.getString("menu_bg", "") ?: "") }.getOrNull()
-        menuBg = if (j == null) HBg() else HBg(j.optString("t", "none"), j.optLong("c", 0xFF0B0B10), j.optString("f", "crop"), j.optInt("d"), j.optInt("b"))
+        menuBg = if (j == null) HBg() else bgFromJson(j)
     }
 
     /** Растёт, когда меняется своя картинка: плитки перечитывают файл. */
@@ -329,6 +356,18 @@ object HomeStore {
     }
 
     fun set(l: HLayout) { layout = l; save(l) }
+
+    // 28.0: несколько экранов «Дома» (см. Screens): текущий всегда лежит в home_layout, остальные в home_layout_<номер>
+    fun pref(k: String): String? = if (::sp.isInitialized) sp.getString(k, null) else null
+    fun putPref(k: String, v: String?) { sp.edit().putString(k, v).apply(); dirty = true }
+    fun json(l: HLayout): String = l.toJson().toString()
+    fun parse(s: String): HLayout? = parseLayout(s)
+    fun loadScreen(saved: String?, top: HTop) {
+        BgMem.image = null
+        set((saved?.let(::parseLayout) ?: HLayout(top, emptyList(), HBg("gradient"))).copy(top = top))
+        flush()
+        bumpImg()
+    }
 
     fun bumpImg() { imgTick++; dirty = true }
 
@@ -676,6 +715,8 @@ object HomeImg {
         true
     }.getOrDefault(false)
 
+    fun copy(ctx: Context, from: String, to: String) { runCatching { file(ctx, from).takeIf { it.exists() }?.copyTo(file(ctx, to), true) } }
+
     fun delete(id: String) {
         val c = HomeStore.appContext() ?: return
         if (runCatching { file(c, id).delete() }.getOrDefault(false)) HomeStore.bumpImg()
@@ -686,8 +727,13 @@ object HomeImg {
 object HomeBgFiles {
     /** Файл картинки фона; portrait: отдельная картинка для портретного экрана (телефон), если её выбирали (имя входит в резервную копию как значки). */
     fun image(ctx: Context, menu: Boolean = false, portrait: Boolean = false) =
-        File(File(ctx.filesDir, "icons").apply { mkdirs() }, (if (menu) "hm_mbg" else "hm_bg") + (if (portrait) "_p" else "") + ".png")
-    fun media(ctx: Context, menu: Boolean = false) = File(ctx.filesDir, if (menu) "menu_bg_media" else "home_bg_media")
+        File(File(ctx.filesDir, "icons").apply { mkdirs() }, (if (menu) "hm_mbg" else "hm_bg" + screen()) + (if (portrait) "_p" else "") + ".png")
+    fun media(ctx: Context, menu: Boolean = false) = File(ctx.filesDir, if (menu) "menu_bg_media" else "home_bg_media" + screen())
+    /** 28.0: у каждого добавленного экрана «Дома» своя картинка и свой ролик; у первого имена прежние. */
+    private fun screen(id: String = HomeStore.pref("home_screen").orEmpty()) = if (id.isEmpty()) "" else "_$id"
+    fun files(ctx: Context, id: String): List<File> = if (id.isEmpty()) emptyList() else listOf(
+        File(File(ctx.filesDir, "icons"), "hm_bg_$id.png"), File(File(ctx.filesDir, "icons"), "hm_bg_${id}_p.png"), File(ctx.filesDir, "home_bg_media_$id"),
+    )
 
     /** Причина последней неудачи сохранения фона: "" (нет), "read" (файл не открылся), "decode" (не картинка), "mem" (не хватило памяти). */
     @Volatile var lastFail: String = ""

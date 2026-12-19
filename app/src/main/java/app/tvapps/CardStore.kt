@@ -49,13 +49,19 @@ object CardStore {
         if (uri != null) add(ctx, "seen", SavedCard(title, poster, pkg, uri, System.currentTimeMillis()))
     }
 
+    /** 28.0: карточки, скрытые из «Продолжить просмотр» и каналов (сами программы их не удаляют). */
+    fun cardKey(p: ChProgram): String = p.intentUri ?: (p.pkg + "|" + p.title)
+    fun hidden(ctx: Context): Set<String> = prefs(ctx).getStringSet("cards_hidden", emptySet()).orEmpty()
+    fun hide(ctx: Context, key: String) { prefs(ctx).edit().putStringSet("cards_hidden", hidden(ctx) + key).apply(); HomeStore.dirty = true; tick.intValue++ }
+    fun unhideAll(ctx: Context) { prefs(ctx).edit().remove("cards_hidden").apply(); HomeStore.dirty = true; tick.intValue++ }
+
     fun programs(ctx: Context, kind: String): List<ChProgram> =
         list(ctx, kind).map { ChProgram(it.uri.hashCode().toLong(), it.title, it.poster, it.uri, it.pkg, 2) }
 }
 
 /** Меню карточки (долгое нажатие): в избранное и обратно, убрать из «Что смотрел», настройки строки. */
 @Composable
-internal fun CardMenu(title: String, poster: String?, pkg: String, uri: String?, seenRow: Boolean, onRow: (() -> Unit)?, onClose: () -> Unit) {
+internal fun CardMenu(title: String, poster: String?, pkg: String, uri: String?, seenRow: Boolean, onRow: (() -> Unit)?, onClose: () -> Unit, hideKey: String? = null) {
     val ctx = LocalContext.current
     @Suppress("UNUSED_VARIABLE") val dep = CardStore.tick.intValue
     val fav = uri != null && CardStore.has(ctx, "fav", uri)
@@ -66,6 +72,9 @@ internal fun CardMenu(title: String, poster: String?, pkg: String, uri: String?,
             onClose()
         })
         if (seenRow && uri != null) add(Opt(stringResource(R.string.mine_forget)) { CardStore.remove(ctx, "seen", uri); onClose() })
+        if (hideKey != null) add(Opt(stringResource(R.string.card_hide)) { CardStore.hide(ctx, hideKey); onClose() })
+        val nh = CardStore.hidden(ctx).size
+        if (hideKey != null && nh > 0) add(Opt(stringResource(R.string.card_unhide, nh)) { CardStore.unhideAll(ctx); onClose() })
         if (onRow != null) add(Opt(stringResource(R.string.d_row_settings)) { onClose(); onRow() })
     }
     ListDialog(title, opts, onClose)

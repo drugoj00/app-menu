@@ -29,6 +29,7 @@ object QuickActions {
     val all = listOf(
         Act("last", R.string.qa_a_last), Act("search", R.string.qa_a_search), Act("menu", R.string.qa_a_menu), Act("settings", R.string.qa_a_settings),
         Act("home", R.string.qa_a_home, needsHome = true), Act("voice", R.string.qa_a_voice), Act("mem", R.string.qa_a_mem), Act("list", R.string.qa_a_list),
+        Act("recent", R.string.qa_a_recent, needsHome = false), Act("hdmi", R.string.qa_a_hdmi), Act("sleep", R.string.qa_a_sleep, needsControl = true),
         Act("reboot", R.string.qa_a_reboot, needsControl = true, danger = true), Act("poweroff", R.string.qa_a_poweroff, needsControl = true, danger = true),
     )
 
@@ -199,6 +200,9 @@ object QuickActions {
                 "voice" -> Voice.request()
                 "mem" -> MemoryCleaner.cleanAsync(a) {}
                 "list" -> listOpen.value = true
+                "recent" -> TopUi.recents.value = true
+                "hdmi" -> TopUi.hdmi.value = true
+                "sleep" -> SleepTimer.open.value = true
                 "reboot", "poweroff" -> confirm.value = id
             }
         }
@@ -227,6 +231,7 @@ fun QuickActionsHost() {
         }
         ListDialog(stringResource(R.string.qa_list_title), opts, { QuickActions.listOpen.value = false })
     }
+    if (SleepTimer.open.value) SleepTimerDialog { SleepTimer.open.value = false }
     val cf = QuickActions.confirm.value
     if (cf != null) {
         ListDialog(

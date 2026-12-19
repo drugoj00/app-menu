@@ -599,6 +599,30 @@ object WallNet {
         true
     }.getOrDefault(true)
 
+    /**
+     * Есть ли чем декодировать ролик. Ролик до 720p играется всегда (программный декодер его тянет), крупнее только когда под его кодек и размер
+     * есть аппаратный декодер: иначе всю работу делает процессор и на слабой приставке тормозит весь «Дом». Не смогли выяснить: пробуем играть.
+     */
+    fun videoDecodable(path: String): Boolean = runCatching {
+        val ex = android.media.MediaExtractor()
+        val f = try {
+            ex.setDataSource(path)
+            (0 until ex.trackCount).map { ex.getTrackFormat(it) }.firstOrNull { it.getString(android.media.MediaFormat.KEY_MIME)?.startsWith("video/") == true }
+        } finally { ex.release() } ?: return@runCatching true
+        val mime = f.getString(android.media.MediaFormat.KEY_MIME) ?: return@runCatching true
+        val w = f.getInteger(android.media.MediaFormat.KEY_WIDTH)
+        val h = f.getInteger(android.media.MediaFormat.KEY_HEIGHT)
+        if (w.toLong() * h <= 1280L * 720L) return@runCatching true
+        android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS).codecInfos.any { info ->
+            val software = if (android.os.Build.VERSION.SDK_INT >= 29) info.isSoftwareOnly else softwareCodecName(info.name)
+            !info.isEncoder && !software && info.supportedTypes.any { it.equals(mime, ignoreCase = true) } &&
+                info.getCapabilitiesForType(mime).videoCapabilities.let { v -> v == null || maxOf(v.supportedWidths.upper, v.supportedHeights.upper) >= maxOf(w, h) }
+        }
+    }.getOrDefault(true)
+
+    /** Программный декодер, по имени. */
+    fun softwareCodecName(name: String) = name.lowercase().let { n -> n.startsWith("omx.google.") || n.startsWith("c2.android.") || n.startsWith("omx.ffmpeg.") || ".sw." in n }
+
     fun saverVideoFile(ctx: Context) = File(ctx.filesDir, "saver_bg_video")
     fun saverVideoOn(ctx: Context) = bool(ctx, "saver_vid", false) && saverVideoFile(ctx).exists()
     fun videoCacheDir(ctx: Context) = File(ctx.cacheDir, "wallvid").apply { mkdirs() }

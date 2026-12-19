@@ -10,6 +10,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -490,22 +493,45 @@ private fun HomeScreen(tick: Int, again: Int) {
         // зафиксированный масштаб (DeskFullMotion): прокрутка «Дома» наверх не должна зависеть от системной настройки «Масштаб анимации» (18.11.2026)
         else bgScope.launch { kotlinx.coroutines.withContext(DeskFullMotion) { scroll.animateScrollTo(0) }; runCatching { menuReq.requestFocus() } }
     }
+    var folderRename by remember { mutableStateOf<String?>(null) }
+    var folderAdd by remember { mutableStateOf<String?>(null) }
+    // 28.0: переход между экранами «Дома»
+    val screenId = Screens.current
+    val screenShown = remember { arrayOf(screenId) }
+    val screenAnim = remember { androidx.compose.animation.core.Animatable(1f) }
+    LaunchedEffect(screenId) {
+        if (screenShown[0] == screenId) return@LaunchedEffect
+        screenShown[0] = screenId
+        screenAnim.snapTo(0f)
+        scroll.scrollTo(0)
+        kotlinx.coroutines.withContext(DeskFullMotion) { screenAnim.animateTo(1f, androidx.compose.animation.core.tween(320)) }
+        runCatching { firstReq.requestFocus() }
+    }
     val host = remember {
         object : HostOps {
-            override fun openFolder(id: String) {}
-            override fun renameFolder(id: String) {}
-            override fun addToFolder(id: String) {}
+            override fun openFolder(id: String) { dlg = Dlg.OpenFolder(id) }
+            override fun renameFolder(id: String) { folderRename = id }
+            override fun addToFolder(id: String) { folderAdd = id }
             override fun openVersions(e: Entry) { versionsFor = e }
             override fun openUpdates(e: Entry) { updatesFor = e }
             override fun openDeskPick(e: Entry) {}
         }
     }
     CompositionLocalProvider(LocalHost provides host, LocalTh provides adaptTheme(t, layout.bg), LocalBaseTh provides t) {
-        Box(Modifier.fillMaxSize().background(t.bg).pointerInput(Unit) {
+        // 28.0: обои системы (в том числе живые) за «Домом»: окно становится прозрачным
+        val sysWall = layout.bg.type == "system"
+        val softDown by remember { androidx.compose.runtime.derivedStateOf { scroll.value > 40 } }
+        SystemWallpaperWindow(sysWall)
+        Box(Modifier.fillMaxSize().background(if (sysWall) androidx.compose.ui.graphics.Color.Transparent else t.bg).onPreviewKeyEvent { e ->
+            // кнопки «канал вверх/вниз» (и PageUp/PageDown клавиатуры) листают экраны «Дома»
+            val c = e.nativeKeyEvent.keyCode
+            val d = when (c) { android.view.KeyEvent.KEYCODE_CHANNEL_UP, android.view.KeyEvent.KEYCODE_PAGE_UP -> -1; android.view.KeyEvent.KEYCODE_CHANNEL_DOWN, android.view.KeyEvent.KEYCODE_PAGE_DOWN -> 1; else -> 0 }
+            if (d == 0 || Screens.list().size < 2) false else { if (e.nativeKeyEvent.action == android.view.KeyEvent.ACTION_DOWN && e.nativeKeyEvent.repeatCount == 0) Screens.step(d); true }
+        }.pointerInput(Unit) {
             // долгое нажатие пальцем или мышью на пустом месте: «Добавить строку» и настройки (элементы забирают своё долгое нажатие сами)
             detectTapGestures(onLongPress = { if (dlg == null) dlg = Dlg.Empty })
         }) {
-            HomeBackground(layout.bg)
+            HomeBackground(layout.bg, scrolled = { softDown })
             LiveFlyersOverlay(layout.bg)
             Column(Modifier.fillMaxSize().padding(horizontal = if (narrow) 10.dp else 32.dp, vertical = if (narrow) 10.dp else 16.dp)) {
                 run {
@@ -537,6 +563,16 @@ private fun HomeScreen(tick: Int, again: Int) {
                             onStatusStep = { id, d -> dlg = null; HomeStore.moveStatus(id, d) },
                             onStatusMoveEnd = { movingStatus = null },
                         )
+                        }
+                        val screens = Screens.list()
+                        if (screens.size > 1) androidx.compose.foundation.lazy.LazyRow(
+                            Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp, androidx.compose.ui.Alignment.CenterHorizontally),
+                        ) {
+                            items(screens.size) { i ->
+                                val s = screens[i]
+                                // открытый экран: нажатие открывает окно экранов (название, переход, порядок)
+                                Chip(Screens.title(ctx, s, i), s.id == screenId) { if (s.id == screenId) dlg = Dlg.Screens else Screens.switch(s.id) }
+                            }
                         }
                         // на телефоне и планшете: свайп вверх по экрану открывает меню приложений (прокручивать больше нечего - «лишнее» движение уходит сюда)
                         val swipeMenu = remember {
@@ -570,7 +606,15 @@ private fun HomeScreen(tick: Int, again: Int) {
                             // поля сверху и снизу: выбранный элемент увеличивается и не должен обрезаться краем прокручиваемой области
                             @Suppress("UNUSED_VARIABLE") val dockRev = HomeDock.rev.intValue
                             FitGap(viewH, layoutShown0.rowGap, layoutShown.rowGap, (layoutShown.rows.size - 1).coerceAtLeast(0), gapCut) { FitHeight(viewH, dockKeep) {      // 26.11.2026: не помещается по высоте: сначала сжимается зазор между строками (а не масштаб)
-                            Column(Modifier.padding(top = 10.dp, bottom = 10.dp)) {
+                            val kind = screens.firstOrNull { it.id == screenId }?.anim ?: 0
+                            Column(Modifier.padding(top = 10.dp, bottom = 10.dp).graphicsLayer {
+                                val p = screenAnim.value
+                                if (p < 1f) when (kind) {
+                                    0 -> alpha = p
+                                    1 -> { translationX = (1f - p) * size.width * 0.4f; alpha = p }
+                                    2 -> { scaleX = 0.85f + 0.15f * p; scaleY = scaleX; alpha = p }
+                                }
+                            }) {
                                 HomeRowsView(
                                     layoutShown, apps, tick, refreshTick, movingItem, firstReq,
                                     openApp = openApp, openMenu = { openMenu() }, onDlg = { dlg = it }, onMoveEnd = { movingItem = null }, onMoveStart = { dlg = null; movingItem = it },
@@ -585,6 +629,9 @@ private fun HomeScreen(tick: Int, again: Int) {
             }
             TileDragOverlay(scroll)
             val topOnScreen = rememberOnScreen()
+            (dlg as? Dlg.OpenFolder)?.let { d -> FolderDialog(d.id, apps, null, { e -> if (e != null) dlg = Dlg.AppActions(e.pkg) }, openApp) { dlg = null } }
+            folderRename?.let { RenameFolderDialog(it) { folderRename = null } }
+            folderAdd?.let { AddToFolderDialog(it, apps) { folderAdd = null } }
             if (topOnScreen && TopUi.recents.value) RecentsDialog(apps, openApp) { TopUi.recents.value = false }
             if (topOnScreen && TopUi.notifs.value) NotificationsDialog { TopUi.notifs.value = false }
             TopUi.appAct.value?.let { p -> if (topOnScreen) AppActionDialog(p) { TopUi.appAct.value = null } }
@@ -605,7 +652,9 @@ private fun HomeScreen(tick: Int, again: Int) {
                 }, onClose = { ownTilePick = null; pickFor = null })
             }
             // 26.11.2026 (владелица): плашка-подсказка режима перемещения внизу убрана, как и тосты об успехе
-            HomeDialogs(
+            // 28.0: замок «Дома»: вместо окна изменения спрашивается код (или говорится, что изменения запрещены)
+            var lockRev by remember { mutableStateOf(0) }
+            if (lockRev >= 0 && HomeLock.locked && HomeLock.guards(dlg)) HomeLockGate({ lockRev++ }, { dlg = null }) else HomeDialogs(
                 dlg, apps, { dlg = it },
                 startMove = { movingItem = it }, startMoveStatus = { movingStatus = it },
                 pickImage = { id ->
