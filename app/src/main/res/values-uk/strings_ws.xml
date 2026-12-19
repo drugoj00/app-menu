@@ -258,7 +258,7 @@
     <string name="sv_d_control_sub">З ним програма сама видає дозволи й читає час останньої дії</string>
     <string name="sv_log_sub">Коли показана й схована, чому не показана, відновлення датчиків</string>
     <string name="sv_log_copy">Копіювати журнал</string>
-    <string name="sv_access_desc">Визначає натискання й відкритий застосунок, щоб знати про бездіяльність; вміст екрана не читає</string>
+    <string name="sv_access_desc">Визначає натискання й відкритий застосунок, щоб знати про бездіяльність; вміст екрана не читає Ще відкриває «Дім» кнопкою «Додому», якщо це ввімкнено.</string>
     <string name="sv_w_auto_fail">Немає зв’язку через ADB або root: видайте вручну (команда в описі)</string>
     <string name="wsrc_title">Джерело погоди</string>
     <string name="wsrc_auto">Авто (по черзі)</string>
