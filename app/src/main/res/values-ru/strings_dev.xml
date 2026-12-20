@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="blk_sy_d">Устройство и экран</string>
+    <string name="dev_info">Информация об устройстве</string>
+    <string name="dev_info_h">Модель, Android, память, хранилище, экран, сетевой адрес и время работы. Можно скопировать.</string>
+    <string name="dev_copy">Копировать</string>
+    <string name="dev_eng">Инженерные меню</string>
+    <string name="dev_eng_h">Сервисные и заводские меню, найденные на этом устройстве (MediaTek, AmLogic, Mstar и другие). Показано только то, что действительно установлено. Изменение скрытых настроек может сломать устройство.</string>
+    <string name="dev_eng_scan">Поиск...</string>
+    <string name="dev_eng_none">Инженерных меню на этом устройстве не найдено.</string>
+    <string name="dev_eng_fail">Это меню не открывается</string>
+    <string name="dev_eng_codes">Коды набора</string>
+    <string name="dev_eng_nodial">На этом устройстве нет номеронабирателя</string>
+    <string name="ov_title">Поля экрана</string>
+    <string name="ov_hint">Сдвигает меню и «Дом» внутрь экрана, если телевизор обрезает края. Фон остаётся на весь экран.</string>
+    <string name="ov_left">Слева</string>
+    <string name="ov_top">Сверху</string>
+    <string name="ov_right">Справа</string>
+    <string name="ov_bottom">Снизу</string>
+    <string name="ov_reset">Сбросить поля</string>
+    <string name="ov_unit">dp</string>
+    <string name="di_model">Модель</string>
+    <string name="di_device">Устройство</string>
+    <string name="di_android">Android</string>
+    <string name="di_patch">Обновление безопасности</string>
+    <string name="di_build">Сборка</string>
+    <string name="di_fp">Отпечаток сборки</string>
+    <string name="di_cpu">Процессор</string>
+    <string name="di_ram">Память</string>
+    <string name="di_storage">Хранилище</string>
+    <string name="di_screen">Экран</string>
+    <string name="di_ip">Сетевой адрес</string>
+    <string name="di_uptime">Время работы</string>
+    <string name="di_app">Версия меню</string>
+    <string name="di_free">свободно</string>
+    <string name="di_d">д</string>
+    <string name="di_h">ч</string>
+    <string name="di_m">мин</string>
+    <string name="dev_info_open">Показать</string>
+    <string name="dev_eng_open">Найти</string>
+    <string name="prof_title">Профили отображения</string>
+    <string name="prof_save">Сохранить текущие как профиль</string>
+    <string name="prof_new">Название профиля</string>
+    <string name="prof_hint">Запоминает поля экрана, размер интерфейса и размер текста.</string>
+    <string name="vz_title">Увеличение и сдвиг видео</string>
+    <string name="vz_reset">Сбросить</string>
+</resources>

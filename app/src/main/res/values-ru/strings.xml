@@ -1350,4 +1350,25 @@
     <string name="app_stop_need_adb">Остановить можно при включённом ADB или root</string>
     <string name="num_badges_title">Числа уведомлений на значках</string>
     <string name="num_badges_hint">Красная цифра у значка программы показывает, сколько у неё уведомлений (в «Меню» и на «Доме»; 99 и больше: «99+»). Нужен доступ к уведомлениям. Программы, скрытые в окне «Уведомления», без цифры.</string>
+    <string name="num_style_title">Число на значке: форма и размер</string>
+    <string name="num_style_hint">Форма, размер и цвета числа на значке</string>
+    <string name="num_shape_round">Кружок</string>
+    <string name="num_shape_square">Квадрат</string>
+    <string name="num_size_small">Меньше</string>
+    <string name="num_size_normal">Обычное</string>
+    <string name="num_size_big">Больше</string>
+    <string name="num_bg_title">Число на значке: фон</string>
+    <string name="num_fg_title">Число на значке: цвет цифры</string>
+    <string name="num_ring_title">Число на значке: обводка</string>
+    <string name="num_ring_white">Белая</string>
+    <string name="num_ring_none">Без обводки</string>
+    <string name="num_ring_black">Чёрная</string>
+    <string name="num_c_red">Красный</string>
+    <string name="num_c_orange">Оранжевый</string>
+    <string name="num_c_yellow">Жёлтый</string>
+    <string name="num_c_green">Зелёный</string>
+    <string name="num_c_blue">Синий</string>
+    <string name="num_c_purple">Фиолетовый</string>
+    <string name="num_c_black">Чёрный</string>
+    <string name="num_c_white">Белый</string>
 </resources>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wn_src_plugin">Плагин</string>
+    <string name="wn_plugin_pick">Плагин обоев</string>
+    <string name="wn_plugin_none">Плагинов обоев не установлено. Плагин - приложение, которое отдаёт картинки через провайдер данных с действием app.tvapps.action.WALLPAPER_PLUGIN.</string>
+    <string name="pl_title">Плагины</string>
+    <string name="pl_hint">Приложения, дающие дополнительные сведения для виджета погоды на «Доме». Плагин - приложение с провайдером для действия app.tvapps.action.INFO_PLUGIN. Модуль «Рыбалка» из «Моей Непогоды» подключается сам.</string>
+    <string name="pl_none">Плагинов не установлено.</string>
+    <string name="pl_bite">Клёв (модуль «Рыбалка»)</string>
+    <string name="pl_wall">Плагины обоев выбираются в разделе «Обои», «Обои из интернета».</string>
+</resources>

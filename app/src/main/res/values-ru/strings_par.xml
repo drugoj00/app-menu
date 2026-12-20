@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="num_pos_title">Число на значке: положение</string>
+    <string name="num_pos_tr">Справа вверху</string>
+    <string name="num_pos_tl">Слева вверху</string>
+    <string name="num_pos_br">Справа внизу</string>
+    <string name="num_pos_bl">Слева внизу</string>
+    <string name="par_title">Родительский контроль</string>
+    <string name="par_on">Родительский контроль</string>
+    <string name="par_hint">PIN-код закрывает отмеченные приложения: они открываются только после PIN. После верного PIN запуски свободны заданное число минут. Забыл PIN: очисти данные этой программы в настройках Android.</string>
+    <string name="par_change_pin">Сменить PIN-код</string>
+    <string name="par_pick">Закрытые приложения</string>
+    <string name="par_pick_h">Отмеченные приложения открываются только по PIN</string>
+    <string name="par_pane_hint">Отмеченные приложения открываются только по PIN</string>
+    <string name="par_settings">Защитить настройки PIN-кодом</string>
+    <string name="par_settings_h">Экран настроек сначала спросит PIN</string>
+    <string name="par_free">Свободное время (без PIN)</string>
+    <string name="par_free_h">В эти часы закрытые приложения открываются без PIN, например после уроков</string>
+    <string name="par_free_from">Свободно с</string>
+    <string name="par_free_to">Свободно до</string>
+    <string name="par_hour">ч</string>
+    <string name="par_unlock">PIN действует после ввода</string>
+    <string name="par_min">мин</string>
+    <string name="par_new_pin">Новый PIN (от 4 до 8 цифр)</string>
+    <string name="par_repeat_pin">Повтори PIN</string>
+    <string name="par_mismatch">PIN не совпали, начни заново</string>
+    <string name="par_wrong">Неверный PIN</string>
+    <string name="par_wait">Много попыток, подожди %1$d с</string>
+    <string name="par_enter">Введи PIN</string>
+    <string name="par_enter_settings">PIN для настроек</string>
+</resources>
