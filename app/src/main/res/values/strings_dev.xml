@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="blk_sy_d">Device and screen</string>
+    <string name="dev_info">Device information</string>
+    <string name="dev_info_h">Model, Android, memory, storage, screen, network address and uptime. Can be copied.</string>
+    <string name="dev_copy">Copy</string>
+    <string name="dev_eng">Engineering menus</string>
+    <string name="dev_eng_h">Service and factory menus found on this device (MediaTek, AmLogic, Mstar and others). Only what is really installed is shown. Changing hidden settings can break the device.</string>
+    <string name="dev_eng_scan">Searching...</string>
+    <string name="dev_eng_none">No engineering menus found on this device.</string>
+    <string name="dev_eng_fail">This menu cannot be opened</string>
+    <string name="dev_eng_codes">Dialer codes</string>
+    <string name="dev_eng_nodial">No dialer on this device</string>
+    <string name="ov_title">Screen margins</string>
+    <string name="ov_hint">Moves the menu and Home inside the screen when the TV cuts off the edges. The background stays full screen.</string>
+    <string name="ov_left">Left</string>
+    <string name="ov_top">Top</string>
+    <string name="ov_right">Right</string>
+    <string name="ov_bottom">Bottom</string>
+    <string name="ov_reset">Reset margins</string>
+    <string name="ov_unit">dp</string>
+    <string name="di_model">Model</string>
+    <string name="di_device">Device</string>
+    <string name="di_android">Android</string>
+    <string name="di_patch">Security patch</string>
+    <string name="di_build">Build</string>
+    <string name="di_fp">Fingerprint</string>
+    <string name="di_cpu">Processor</string>
+    <string name="di_ram">Memory</string>
+    <string name="di_storage">Storage</string>
+    <string name="di_screen">Screen</string>
+    <string name="di_ip">Network address</string>
+    <string name="di_uptime">Uptime</string>
+    <string name="di_app">Menu version</string>
+    <string name="di_free">free</string>
+    <string name="di_d">d</string>
+    <string name="di_h">h</string>
+    <string name="di_m">min</string>
+    <string name="dev_info_open">Show</string>
+    <string name="dev_eng_open">Find</string>
+    <string name="prof_title">Display profiles</string>
+    <string name="prof_save">Save current as profile</string>
+    <string name="prof_new">Profile name</string>
+    <string name="prof_hint">Remembers screen margins, interface size and text size.</string>
+    <string name="vz_title">Video zoom and shift</string>
+    <string name="vz_reset">Reset</string>
+</resources>

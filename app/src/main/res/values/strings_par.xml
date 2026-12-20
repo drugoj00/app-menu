@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="num_pos_title">Number position on the icon</string>
+    <string name="num_pos_tr">Top right</string>
+    <string name="num_pos_tl">Top left</string>
+    <string name="num_pos_br">Bottom right</string>
+    <string name="num_pos_bl">Bottom left</string>
+    <string name="par_title">Parental control</string>
+    <string name="par_on">Parental control</string>
+    <string name="par_hint">A PIN protects the apps you mark: they open only after the PIN. After a correct PIN, launches stay free for the set number of minutes. Forgot the PIN: clear this app data in Android settings.</string>
+    <string name="par_change_pin">Change PIN</string>
+    <string name="par_pick">Locked apps</string>
+    <string name="par_pick_h">Marked apps open only with the PIN</string>
+    <string name="par_pane_hint">Marked apps open only with the PIN</string>
+    <string name="par_settings">Protect settings with the PIN</string>
+    <string name="par_settings_h">The settings screen asks for the PIN first</string>
+    <string name="par_free">Free time (no PIN)</string>
+    <string name="par_free_h">During these hours locked apps open without the PIN, for example after homework</string>
+    <string name="par_free_from">Free from</string>
+    <string name="par_free_to">Free until</string>
+    <string name="par_hour">h</string>
+    <string name="par_unlock">PIN stays valid after entry</string>
+    <string name="par_min">min</string>
+    <string name="par_new_pin">New PIN (4 to 8 digits)</string>
+    <string name="par_repeat_pin">Repeat the PIN</string>
+    <string name="par_mismatch">PINs differ, start again</string>
+    <string name="par_wrong">Wrong PIN</string>
+    <string name="par_wait">Too many tries, wait %1$d s</string>
+    <string name="par_enter">Enter PIN</string>
+    <string name="par_enter_settings">PIN for settings</string>
+</resources>

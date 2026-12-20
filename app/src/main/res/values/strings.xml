@@ -1350,4 +1350,25 @@
     <string name="app_stop_need_adb">Stopping needs ADB or root</string>
     <string name="num_badges_title">Notification counts on icons</string>
     <string name="num_badges_hint">A red number on an app icon shows how many notifications it has (in Menu and on Home; 99 or more: "99+"). Needs notification access. Apps hidden in the Notifications window have no number.</string>
+    <string name="num_style_title">Number on icon: shape and size</string>
+    <string name="num_style_hint">Shape, size and colors of the number on an icon</string>
+    <string name="num_shape_round">Round</string>
+    <string name="num_shape_square">Square</string>
+    <string name="num_size_small">Smaller</string>
+    <string name="num_size_normal">Normal</string>
+    <string name="num_size_big">Larger</string>
+    <string name="num_bg_title">Number on icon: background</string>
+    <string name="num_fg_title">Number on icon: digit color</string>
+    <string name="num_ring_title">Number on icon: outline</string>
+    <string name="num_ring_white">White outline</string>
+    <string name="num_ring_none">No outline</string>
+    <string name="num_ring_black">Black outline</string>
+    <string name="num_c_red">Red</string>
+    <string name="num_c_orange">Orange</string>
+    <string name="num_c_yellow">Yellow</string>
+    <string name="num_c_green">Green</string>
+    <string name="num_c_blue">Blue</string>
+    <string name="num_c_purple">Purple</string>
+    <string name="num_c_black">Black</string>
+    <string name="num_c_white">White</string>
 </resources>

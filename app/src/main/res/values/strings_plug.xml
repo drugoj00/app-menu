@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wn_src_plugin">Plugin</string>
+    <string name="wn_plugin_pick">Wallpaper plugin</string>
+    <string name="wn_plugin_none">No wallpaper plugins installed. A plugin is an app that offers pictures through a content provider with the action app.tvapps.action.WALLPAPER_PLUGIN.</string>
+    <string name="pl_title">Plugins</string>
+    <string name="pl_hint">Apps that give extra information for the weather widget of Home. A plugin is an app with a provider for the action app.tvapps.action.INFO_PLUGIN. The Fishing module of My Nepogoda is connected automatically.</string>
+    <string name="pl_none">No plugins installed.</string>
+    <string name="pl_bite">Bite forecast (Fishing module)</string>
+    <string name="pl_wall">Wallpaper plugins are chosen in Wallpapers, Wallpapers from the internet.</string>
+</resources>
