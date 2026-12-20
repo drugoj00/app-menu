@@ -14,13 +14,23 @@ App Menu replaces the stock app list with a big grid made for a remote and for t
 
 ## Download
 
-**Version 29.0.** [AppMenu-29.0.apk](https://github.com/drugoj00/app-menu/releases/latest/download/AppMenu-29.0.apk) · [Releases](https://github.com/drugoj00/app-menu/releases)
+**Version 30.0.** [AppMenu-30.0.apk](https://github.com/drugoj00/app-menu/releases/latest/download/AppMenu-30.0.apk) · [Releases](https://github.com/drugoj00/app-menu/releases)
 
-SHA-256: `570345d975435adf0ad5246ea8cff7d84f71b7b6cf503202663d5d0d47dced34`
+SHA-256: `16c73821510ec98efd52ae48ef67731174f4639bba3efa76676e32064cfd7b27`
 
-## What's new in 29.0
+## What's new in 30.0
 
-- Red notification counts on app icons and banners in Menu and on Home (99+, a switch in settings)
+- Own language: the menu speaks any language; translate the text file yourself or let the app translate itself over the internet
+- Parental control (Settings - System): a 4-8 digit PIN, locked apps open only with the PIN, free time without PIN, a PIN to enter settings
+- Number on the icon: shape (circle or square), size, background colour, digit colour and outline
+- Number on the icon: position in any of the four corners
+- Device information, engineering menus and screen margins (Settings - System - Device and screen)
+- Wallpaper plugins: the background picture can be drawn by another app or module, for example Seasonal wallpapers 1.3 with the "Village" set by season and time of day (Settings - Wallpaper - Home background - Web wallpapers - Source - Plugin)
+- Data plugins: a bite-forecast strip from the Fishing module under the days of the weather widget
+- My Nepogoda works with the Menu through plugins: its modules Seasonal wallpapers (background) and Fishing (bite strip) connect to the Menu on their own, no extra setup
+- Display profiles: margins and sizes are saved under a name
+- The video background can be zoomed and shifted (Web wallpapers - Video)
+- Fixed: settings could freeze when typing in the search
 
 ## Features
 
@@ -57,7 +67,7 @@ SHA-256: `570345d975435adf0ad5246ea8cff7d84f71b7b6cf503202663d5d0d47dced34`
 
 ## Quick start
 
-1. Download AppMenu-29.0.apk and install it (allow installing from this source if Android asks). The icon “App Menu” appears in the list of apps (on a TV box in the Leanback launcher).
+1. Download AppMenu-30.0.apk and install it (allow installing from this source if Android asks). The icon “App Menu” appears in the list of apps (on a TV box in the Leanback launcher).
 2. Open it: apps are launched with OK or a tap, a long press (or holding OK, or the Menu key) opens the action card. To use it instead of the stock menu turn on “Launcher mode” in Settings.
 3. To act on other apps connect ADB: Settings → “Connect ADB”. Android 9 and older TV boxes with network ADB connect by themselves. Android 11+: turn on the “App Menu” service in Accessibility once, press “Connect automatically”. Android 10 and older: run adb tcpip 5555 once from a computer (repeat after a reboot). With root none of this is needed: allow root for the app once and it connects by itself.
 
