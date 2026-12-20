@@ -1350,4 +1350,25 @@
     <string name="app_stop_need_adb">Зупинити можна за ввімкненого ADB або root</string>
     <string name="num_badges_title">Числа сповіщень на значках</string>
     <string name="num_badges_hint">Червона цифра біля значка програми показує, скільки в неї сповіщень (у «Меню» й на «Домі»; 99 і більше: «99+»). Потрібен доступ до сповіщень. Програми, приховані у вікні «Сповіщення», без цифри.</string>
+    <string name="num_style_title">Число на значку: форма і розмір</string>
+    <string name="num_style_hint">Форма, розмір і кольори числа на значку</string>
+    <string name="num_shape_round">Кружок</string>
+    <string name="num_shape_square">Квадрат</string>
+    <string name="num_size_small">Менше</string>
+    <string name="num_size_normal">Звичайне</string>
+    <string name="num_size_big">Більше</string>
+    <string name="num_bg_title">Число на значку: тло</string>
+    <string name="num_fg_title">Число на значку: колір цифри</string>
+    <string name="num_ring_title">Число на значку: обведення</string>
+    <string name="num_ring_white">Біле</string>
+    <string name="num_ring_none">Без обведення</string>
+    <string name="num_ring_black">Чорне</string>
+    <string name="num_c_red">Червоний</string>
+    <string name="num_c_orange">Помаранчевий</string>
+    <string name="num_c_yellow">Жовтий</string>
+    <string name="num_c_green">Зелений</string>
+    <string name="num_c_blue">Синій</string>
+    <string name="num_c_purple">Фіолетовий</string>
+    <string name="num_c_black">Чорний</string>
+    <string name="num_c_white">Білий</string>
 </resources>

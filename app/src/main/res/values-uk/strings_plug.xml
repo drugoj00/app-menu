@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wn_src_plugin">Плагін</string>
+    <string name="wn_plugin_pick">Плагін шпалер</string>
+    <string name="wn_plugin_none">Плагінів шпалер не встановлено. Плагін - застосунок, що віддає картинки через провайдер даних з дією app.tvapps.action.WALLPAPER_PLUGIN.</string>
+    <string name="pl_title">Плагіни</string>
+    <string name="pl_hint">Застосунки, що дають додаткові відомості для віджета погоди на «Домі». Плагін - застосунок із провайдером для дії app.tvapps.action.INFO_PLUGIN. Модуль «Рибалка» з «Моєї Непогоди» підключається сам.</string>
+    <string name="pl_none">Плагінів не встановлено.</string>
+    <string name="pl_bite">Клювання (модуль «Рибалка»)</string>
+    <string name="pl_wall">Плагіни шпалер обираються в розділі «Шпалери», «Шпалери з інтернету».</string>
+</resources>
