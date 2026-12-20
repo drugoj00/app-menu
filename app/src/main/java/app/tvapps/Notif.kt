@@ -214,11 +214,16 @@ fun NotificationsDialog(onClose: () -> Unit) {
     // 26.0: у уведомления есть свои кнопки (например «Остановить»): по нажатию выбор, иначе сразу открывается
     var pick by remember { mutableStateOf<NItem?>(null) }
     val openN: (NItem) -> Unit = { n ->
-        val pi = n.sbn.notification.contentIntent
-        val ok = pi != null && runCatching { pi.send(); true }.getOrDefault(false)
-        if (!ok) ctx.packageManager.getLaunchIntentForPackage(n.sbn.packageName)?.let { runCatching { ctx.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
-        if (n.sbn.notification.flags and Notification.FLAG_AUTO_CANCEL != 0) runCatching { NotifService.instance?.cancelNotification(n.key) }
-        onClose()
+        val npkg = n.sbn.packageName
+        val nlabel = runCatching { ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(npkg, 0)).toString() }.getOrDefault(npkg)
+        // 30.0: открытие уведомления закрытой программы просит PIN
+        Parental.guard(ctx, npkg, nlabel) {
+            val pi = n.sbn.notification.contentIntent
+            val ok = pi != null && runCatching { pi.send(); true }.getOrDefault(false)
+            if (!ok) ctx.packageManager.getLaunchIntentForPackage(npkg)?.let { runCatching { ctx.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+            if (n.sbn.notification.flags and Notification.FLAG_AUTO_CANCEL != 0) runCatching { NotifService.instance?.cancelNotification(n.key) }
+            onClose()
+        }
     }
     val opts = buildList {
         if (!connected) {

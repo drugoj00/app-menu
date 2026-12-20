@@ -477,6 +477,39 @@ private fun AutoAppsPane(ctx: android.content.Context, apps: List<Entry>) {
     }
 }
 
+/** Родительский контроль: закрытые приложения (нажатие отмечает или снимает), отмеченные сверху. */
+@Composable
+private fun ParentAppsPane(ctx: android.content.Context, apps: List<Entry>) {
+    val t = LocalTh.current
+    @Suppress("UNUSED_VARIABLE") val rev = Parental.rev.intValue
+    val sel = Parental.locked(ctx)
+    val byPkg = remember(apps) { apps.associateBy { it.pkg } }
+    @Composable
+    fun row(pkg: String, e: Entry?, on: Boolean) {
+        var focused by remember { mutableStateOf(false) }
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = 3.dp).onFocusChanged { focused = it.isFocused }.clip(RoundedCornerShape(12.dp))
+                .drawBehind { drawRect(if (focused) t.tileFocus else t.tile) }.focusBorder({ focused }, 3.dp, 0.dp, t.accent, Color.Transparent, RoundedCornerShape(12.dp))
+                .toggleable(on, onValueChange = { v -> Parental.setLocked(ctx, if (v) sel + pkg else sel - pkg) })
+                .heightIn(min = 56.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (e != null) { val bmp = remember(pkg) { e.icon.toBitmap(96, 96).asImageBitmap() }; androidx.compose.foundation.Image(bmp, null, Modifier.size(36.dp)) }
+            Column(Modifier.weight(1f)) {
+                Text(e?.label ?: pkg, color = t.text, fontSize = btnSp(16), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(pkg, color = t.hint, fontSize = btnSp(11), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            BigCheck(on, t.accent, t.sub)
+        }
+    }
+    Column(Modifier.widthIn(max = 900.dp).fillMaxWidth()) {
+        Text(stringResource(R.string.par_pane_hint), color = t.sub, fontSize = btnSp(13), modifier = Modifier.padding(bottom = 6.dp))
+        sel.forEach { pkg -> androidx.compose.runtime.key("s" + pkg) { row(pkg, byPkg[pkg], true) } }
+        Text(stringResource(R.string.auto_all), color = t.sub, fontSize = btnSp(13), modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
+        apps.filter { it.pkg !in sel && !it.system }.forEach { e -> androidx.compose.runtime.key("a" + e.pkg) { row(e.pkg, e, false) } }
+    }
+}
+
 /** 19.2: выбор приложений для автоочистки кэша: отмеченные сверху, ниже остальные (нажатие отмечает или снимает). */
 @Composable
 private fun CacheAppsPane(ctx: android.content.Context, apps: List<Entry>) {
@@ -824,6 +857,15 @@ fun SettingsScreen(apps: List<Entry>, onBack: () -> Unit, onFullscreenChanged: (
     val ctx = LocalContext.current
     val t = LocalTh.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    // родительский контроль (20.12.2026): настройки закрыты PIN-кодом, если так выбрано
+    var parOk by remember { mutableStateOf(!Parental.settingsLocked(ctx)) }
+    if (!parOk) {
+        Box(Modifier.fillMaxSize().background(t.bg))
+        var parErr by remember { mutableStateOf("") }
+        val parBad = stringResource(R.string.par_wrong)
+        PinDialog(stringResource(R.string.par_enter_settings), parErr, { p -> if (Parental.verify(ctx, p)) parOk = true else parErr = parBad }, onBack)
+        return
+    }
     // положение в настройках помнится: раздел, прокрутка и кнопка в фокусе (MenuMemory); при выходе из меню кнопкой «Назад» сбрасывается
     // окна внутри настроек («Скрытые приложения», «Исключения») не запоминают положение: открываются сверху; помнится только основной экран настроек
     MenuMemory.init(ctx)
@@ -878,10 +920,16 @@ fun SettingsScreen(apps: List<Entry>, onBack: () -> Unit, onFullscreenChanged: (
     LaunchedEffect(g, query.isNotBlank(), sub, openBlk.size) {      // 26.11.2026: и при раскрытии раздела, иначе его строки (больше, чем уже показано) так и не рисовались: «Порядок и скрытые» не открывался
         if (query.isNotBlank() || sub != "main") return@LaunchedEffect
         // следующие порции добавляются по кадру, пока не покажется всё содержимое группы
-        while (rvl.limit < rvl.total) {
-            runCatching { androidx.compose.runtime.withFrameNanos { }; androidx.compose.runtime.withFrameNanos { } }
-            rvl.limit += RevealGate.CHUNK
-            rvl.tick++
+        // 20.12.2026 (ANR на A14, стек из DropBox: главный поток 10 с в этом цикле, createFailure): раньше runCatching глотал отмену корутины
+        // (ввод в поиск меняет ключ эффекта), а пока ждали кадры, begin() ставил limit = Int.MAX_VALUE; limit += 3 переполнялось в минус,
+        // и цикл крутился миллиарды кругов на главном потоке. Теперь отмена прерывает цикл, прибавка без переполнения, есть предохранитель.
+        var guard = 0
+        while (rvl.limit < rvl.total && guard++ < 3000) {
+            try { androidx.compose.runtime.withFrameNanos { }; androidx.compose.runtime.withFrameNanos { } }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Throwable) { kotlinx.coroutines.delay(16) }
+            if (coroutineContext[kotlinx.coroutines.Job]?.isActive == false) return@LaunchedEffect
+            if (rvl.limit < rvl.total) { rvl.limit = (rvl.limit.toLong() + RevealGate.CHUNK).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(); rvl.tick++ }
         }
     }
     val grpFirst = remember { booleanArrayOf(true) }
@@ -972,7 +1020,7 @@ fun SettingsScreen(apps: List<Entry>, onBack: () -> Unit, onFullscreenChanged: (
             if (isNarrow()) Chip(backText, false, Modifier.focusRequester(first), icon = Icons.Outlined.ArrowBack) { goBack() }
             else Chip("← " + backText, false, Modifier.focusRequester(first)) { goBack() }
             Text(
-                stringResource(when (sub) { "main" -> R.string.settings; "about" -> R.string.about_title; "autoapps" -> R.string.auto_pick; "cacheapps" -> R.string.cache_pick; "dockapps" -> R.string.dock_pick; "dockhide" -> R.string.dock_hide_title; "excl" -> R.string.mem_excl_title; else -> R.string.hidden_list }),
+                stringResource(when (sub) { "main" -> R.string.settings; "about" -> R.string.about_title; "autoapps" -> R.string.auto_pick; "parentapps" -> R.string.par_pick; "cacheapps" -> R.string.cache_pick; "dockapps" -> R.string.dock_pick; "dockhide" -> R.string.dock_hide_title; "excl" -> R.string.mem_excl_title; else -> R.string.hidden_list }),
                 fontSize = btnSp(24), color = t.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
             )
         }
@@ -1043,14 +1091,18 @@ fun SettingsScreen(apps: List<Entry>, onBack: () -> Unit, onFullscreenChanged: (
                     if (rvl.next(1)) { BlockHead("ui_a", stringResource(R.string.blk_ui_a), openBlk, query.isNotBlank()) }
                     if ("ui_a" in openBlk || query.isNotBlank()) {
                     if (rvl.next(2)) { Section(stringResource(R.string.set_lang)) {
+                        var langDlg by remember { mutableStateOf(false) }
                         Options(
-                            listOf("" to stringResource(R.string.lang_system), "ru" to "Русский", "uk" to "Українська", "en" to "English"),
+                            listOf("" to stringResource(R.string.lang_system), "ru" to "Русский", "uk" to "Українська", "en" to "English") +
+                                (if (LangPack.has(ctx)) listOf(LangPack.CUSTOM to LangPack.title(ctx)) else emptyList()),
                             Cfg.lang,
                         ) {
                             Cfg.changeLang(it)
                             // язык применяется при создании окна: пересоздаём его
                             (ctx as? android.app.Activity)?.recreate()
                         }
+                        ActionRow(HIcons.list, stringResource(R.string.lang_custom)) { langDlg = true }
+                        if (langDlg) LangDialog { langDlg = false }
                     } }
                     if (rvl.next(2)) { Section(stringResource(R.string.ui_size_title)) {
                         SectionHint(stringResource(R.string.ui_size_hint))
@@ -1207,6 +1259,23 @@ fun SettingsScreen(apps: List<Entry>, onBack: () -> Unit, onFullscreenChanged: (
                         ActionRow(HIcons.eyeOff, stringResource(R.string.hidden_list) + " (" + Cfg.hidden.size + ")", stringResource(R.string.hidden_list_h)) { sub = "hidden" }
                     } }
                     if (rvl.next(1)) { SwitchRow(stringResource(R.string.num_badges_title), Cfg.numBadges, listOf(stringResource(R.string.num_badges_hint))) { Cfg.changeNumBadges(it) } }
+                    if (Cfg.numBadges && rvl.next(2)) { Section(stringResource(R.string.num_style_title)) {
+                        SectionHint(stringResource(R.string.num_style_hint))
+                        Options(listOf(0 to stringResource(R.string.num_shape_round), 1 to stringResource(R.string.num_shape_square)), Cfg.numShape) { Cfg.changeNumShape(it) }
+                        Options(listOf(0 to stringResource(R.string.num_size_small), 1 to stringResource(R.string.num_size_normal), 2 to stringResource(R.string.num_size_big)), Cfg.numSize) { Cfg.changeNumSize(it) }
+                    } }
+                    if (Cfg.numBadges && rvl.next(1)) { Section(stringResource(R.string.num_bg_title)) {
+                        ColorDots(NumBadge.bgColors.map { Color(it) }, listOf(stringResource(R.string.num_c_red), stringResource(R.string.num_c_orange), stringResource(R.string.num_c_yellow), stringResource(R.string.num_c_green), stringResource(R.string.num_c_blue), stringResource(R.string.num_c_purple), stringResource(R.string.num_c_black), stringResource(R.string.num_c_white)), Cfg.numBg, lightMark = setOf(2, 7)) { Cfg.changeNumBg(it) }
+                    } }
+                    if (Cfg.numBadges && rvl.next(1)) { Section(stringResource(R.string.num_fg_title)) {
+                        ColorDots(NumBadge.fgColors.map { Color(it) }, listOf(stringResource(R.string.num_c_white), stringResource(R.string.num_c_black), stringResource(R.string.num_c_yellow), stringResource(R.string.num_c_red)), Cfg.numFg, lightMark = setOf(0, 2)) { Cfg.changeNumFg(it) }
+                    } }
+                    if (Cfg.numBadges && rvl.next(1)) { Section(stringResource(R.string.num_pos_title)) {
+                        Options(listOf(0 to stringResource(R.string.num_pos_tr), 1 to stringResource(R.string.num_pos_tl), 2 to stringResource(R.string.num_pos_br), 3 to stringResource(R.string.num_pos_bl)), Cfg.numPos) { Cfg.changeNumPos(it) }
+                    } }
+                    if (Cfg.numBadges && rvl.next(1)) { Section(stringResource(R.string.num_ring_title)) {
+                        Options(listOf(0 to stringResource(R.string.num_ring_white), 1 to stringResource(R.string.num_ring_none), 2 to stringResource(R.string.num_ring_black)), Cfg.numRing) { Cfg.changeNumRing(it) }
+                    } }
                     }
                     if (rvl.next(1)) { BlockHead("mn_d", stringResource(R.string.blk_mn_d), openBlk, query.isNotBlank()) }
                     if ("mn_d" in openBlk || query.isNotBlank()) {
@@ -1514,6 +1583,78 @@ fun SettingsScreen(apps: List<Entry>, onBack: () -> Unit, onFullscreenChanged: (
                         SectionHint(stringResource(R.string.lite_hint))
                     } }
                     }
+                    if (rvl.next(1)) { BlockHead("sy_p", stringResource(R.string.par_title), openBlk, query.isNotBlank()) }
+                    if ("sy_p" in openBlk || query.isNotBlank()) {
+                    if (rvl.next(6)) { Section(stringResource(R.string.par_title)) {
+                        @Suppress("UNUSED_VARIABLE") val parRev = Parental.rev.intValue
+                        var parSetPin by remember { mutableStateOf(false) }
+                        var parAuth by remember { mutableStateOf<(() -> Unit)?>(null) }
+                        var parErr by remember { mutableStateOf("") }
+                        val parBad = stringResource(R.string.par_wrong)
+                        // менять контроль можно после PIN (если он уже включён)
+                        val admin: (() -> Unit) -> Unit = { act -> if (Parental.adminOk(ctx)) act() else { parErr = ""; parAuth = act } }
+                        if (parSetPin) SetPinDialog { parSetPin = false }
+                        parAuth?.let { act -> PinDialog(stringResource(R.string.par_enter), parErr, { p -> if (Parental.verify(ctx, p)) { parAuth = null; act() } else parErr = parBad }, { parAuth = null }) }
+                        SwitchRow(stringResource(R.string.par_on), Parental.on(ctx), listOf(stringResource(R.string.par_hint))) { v ->
+                            if (v) { if (Parental.hasPin(ctx)) Parental.setOn(ctx, true) else parSetPin = true } else admin { Parental.setOn(ctx, false) }
+                        }
+                        if (Parental.hasPin(ctx)) ActionRow(HIcons.gear, stringResource(R.string.par_change_pin), "") { admin { parSetPin = true } }
+                        if (Parental.on(ctx)) {
+                            ActionRow(HIcons.list, stringResource(R.string.par_pick) + " (" + Parental.locked(ctx).size + ")", stringResource(R.string.par_pick_h)) { admin { sub = "parentapps" } }
+                            SwitchRow(stringResource(R.string.par_settings), Parental.protectSettings(ctx), listOf(stringResource(R.string.par_settings_h))) { v -> if (v) Parental.setProtectSettings(ctx, true) else admin { Parental.setProtectSettings(ctx, false) } }
+                            SwitchRow(stringResource(R.string.par_free), Parental.freeOn(ctx), listOf(stringResource(R.string.par_free_h))) { v -> if (v) Parental.setFreeOn(ctx, true) else admin { Parental.setFreeOn(ctx, false) } }
+                            if (Parental.freeOn(ctx)) {
+                                CounterRow(stringResource(R.string.par_free_from), Parental.freeFrom(ctx), 0..23, stringResource(R.string.par_hour)) { v -> admin { Parental.setFreeFrom(ctx, v) } }
+                                CounterRow(stringResource(R.string.par_free_to), Parental.freeTo(ctx), 0..23, stringResource(R.string.par_hour)) { v -> admin { Parental.setFreeTo(ctx, v) } }
+                            }
+                            CounterRow(stringResource(R.string.par_unlock), Parental.unlockMin(ctx), 0..120, stringResource(R.string.par_min)) { Parental.setUnlockMin(ctx, it) }
+                        }
+                    } }
+                    }
+                    if (rvl.next(1)) { BlockHead("sy_d", stringResource(R.string.blk_sy_d), openBlk, query.isNotBlank()) }
+                    if ("sy_d" in openBlk || query.isNotBlank()) {
+                    if (rvl.next(2)) { Section(stringResource(R.string.dev_info)) {
+                        var infoDlg by remember { mutableStateOf(false) }
+                        ActionRow(HIcons.list, stringResource(R.string.dev_info_open), stringResource(R.string.dev_info_h)) { infoDlg = true }
+                        if (infoDlg) DeviceInfoDialog { infoDlg = false }
+                    } }
+                    if (rvl.next(2)) { Section(stringResource(R.string.dev_eng)) {
+                        var engDlg by remember { mutableStateOf(false) }
+                        ActionRow(HIcons.gear, stringResource(R.string.dev_eng_open), stringResource(R.string.dev_eng_h)) { engDlg = true }
+                        if (engDlg) EngineerDialog { engDlg = false }
+                    } }
+                    if (rvl.next(6)) { Section(stringResource(R.string.ov_title)) {
+                        SectionHint(stringResource(R.string.ov_hint))
+                        val u = stringResource(R.string.ov_unit)
+                        CounterRow(stringResource(R.string.ov_left), Overscan.left.intValue, 0..150, u) { Overscan.set(ctx, "l", it) }
+                        CounterRow(stringResource(R.string.ov_top), Overscan.top.intValue, 0..150, u) { Overscan.set(ctx, "t", it) }
+                        CounterRow(stringResource(R.string.ov_right), Overscan.right.intValue, 0..150, u) { Overscan.set(ctx, "r", it) }
+                        CounterRow(stringResource(R.string.ov_bottom), Overscan.bottom.intValue, 0..150, u) { Overscan.set(ctx, "b", it) }
+                        if (Overscan.any()) Chip(stringResource(R.string.ov_reset), false) { Overscan.reset(ctx) }
+                        @Suppress("UNUSED_VARIABLE") val profRev = DisplayProfiles.rev.intValue
+                        var profNew by remember { mutableStateOf(false) }
+                        if (profNew) TextDialog(stringResource(R.string.prof_new), "", stringResource(R.string.prof_hint), onDone = { DisplayProfiles.save(ctx, it); profNew = false }, onClose = { profNew = false })
+                        Text(stringResource(R.string.prof_title), color = t.sub, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            DisplayProfiles.list(ctx).forEach { p ->
+                                Chip(p.name, false) { DisplayProfiles.apply(ctx, p) }
+                                Chip("✕", false) { DisplayProfiles.delete(ctx, p.name) }
+                            }
+                            Chip(stringResource(R.string.prof_save), true) { profNew = true }
+                        }
+                    } }
+                    }
+                    if (rvl.next(1)) { BlockHead("sy_e", stringResource(R.string.pl_title), openBlk, query.isNotBlank()) }
+                    if ("sy_e" in openBlk || query.isNotBlank()) {
+                    if (rvl.next(4)) { Section(stringResource(R.string.pl_title)) {
+                        @Suppress("UNUSED_VARIABLE") val plRev = InfoPlugins.rev.intValue
+                        val plugins = remember(plRev) { InfoPlugins.list(ctx) }
+                        SectionHint(stringResource(R.string.pl_hint))
+                        if (plugins.isEmpty()) Text(stringResource(R.string.pl_none), color = t.hint, fontSize = 13.sp)
+                        plugins.forEach { p -> SwitchRow(p.label, InfoPlugins.enabled(ctx, p.id), emptyList()) { InfoPlugins.setEnabled(ctx, p.id, it) } }
+                        Text(stringResource(R.string.pl_wall), color = t.hint, fontSize = 12.sp)
+                    } }
+                    }
                     if (rvl.next(1)) { BlockHead("sy_c", stringResource(R.string.blk_sy_c), openBlk, query.isNotBlank()) }
                     if ("sy_c" in openBlk || query.isNotBlank()) {
                     if (rvl.next(1)) { SwitchRow(stringResource(R.string.ask_cache_title), Cfg.askClearCache, listOf(stringResource(R.string.ask_cache_hint))) { Cfg.changeAskClearCache(it) } }
@@ -1567,6 +1708,8 @@ fun SettingsScreen(apps: List<Entry>, onBack: () -> Unit, onFullscreenChanged: (
                 DockHidePane(ctx, apps)
             } else if (sub == "autoapps") {
                 AutoAppsPane(ctx, apps)
+            } else if (sub == "parentapps") {
+                ParentAppsPane(ctx, apps)
             } else if (sub == "cacheapps") {
                 CacheAppsPane(ctx, apps)
             } else if (sub == "excl") {

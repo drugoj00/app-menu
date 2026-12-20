@@ -470,11 +470,16 @@ internal class TileView(ctx: Context, private val host: MenuRvView) : View(ctx) 
     override fun onDetachedFromWindow() { NotifService.listeners.remove(numListener); super.onDetachedFromWindow() }
 
     /** Красное число в правом верхнем углу значка (в пределах плитки, чтобы не обрезалось). */
-    private fun drawNum(c: Canvas, pp: MenuRvParams, e: Entry, right: Float, top: Float, plate: Float) {
+    private fun drawNum(c: Canvas, pp: MenuRvParams, e: Entry, iconLeft: Float, iconTop: Float, plate: Float, maxRight: Float) {
         if (e.isFolder) return
         val n = NotifService.countOf(e.pkg)
         if (n <= 0) return
         val h = maxOf(14f * pp.density, plate * 0.30f).coerceAtMost(26f * pp.density)
+        val d = 2f * pp.density
+        val w = NumBadge.widthOf(h, n); val bh = NumBadge.heightOf(h)
+        val pos = Cfg.numPos
+        val right = if (pos == 1 || pos == 3) maxOf(iconLeft - d, 1f) + w else minOf(iconLeft + plate + d, maxRight)
+        val top = if (pos >= 2) iconTop + plate + d - bh else maxOf(iconTop - d, 1f)
         NumBadge.draw(c, right, top, h, n)
     }
 
@@ -592,7 +597,7 @@ internal class TileView(ctx: Context, private val host: MenuRvView) : View(ctx) 
         val pad = pp.tilePad
         val pl = pad + Math.round(((w - 2 * pad) - pp.plate) / 2f).toFloat()
         drawPlate(c, pp, pl, pad, pp.plate)
-        drawNum(c, pp, e, minOf(pl + pp.plate + 2f * pp.density, w - 1f), maxOf(pad - 2f * pp.density, 1f), pp.plate)
+        drawNum(c, pp, e, pl, pad, pp.plate, w - 1f)
         val spec = pp.labelSpec
         if (pp.showLabels && spec != null) {
             val ll = LabelCache.get(e.label, spec)
@@ -609,7 +614,7 @@ internal class TileView(ctx: Context, private val host: MenuRvView) : View(ctx) 
         val pad = pp.tilePad
         val s = pp.listIcon
         drawPlate(c, pp, pad, (h - s) / 2f, s)
-        drawNum(c, pp, e, pad + s + 2f * pp.density, maxOf((h - s) / 2f - 2f * pp.density, 1f), s)
+        drawNum(c, pp, e, pad, (h - s) / 2f, s, pad + s + 2f * pp.density)
         val tp = textPaint ?: TextPaint(Paint.ANTI_ALIAS_FLAG).also { textPaint = it }
         val x = pad + s + 14f * pp.density
         val maxW = w - x - pad

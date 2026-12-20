@@ -104,9 +104,12 @@ internal object TopApps {
         n.actions?.filter { it.actionIntent != null && it.remoteInputs.isNullOrEmpty() && !it.title.isNullOrBlank() }.orEmpty()
 
     fun launch(ctx: Context, pkg: String) {
-        val i = ctx.packageManager.getLaunchIntentForPackage(pkg)
-        if (i == null || runCatching { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isFailure)
-            Toast.makeText(ctx, ctx.getString(R.string.home_cant_open), Toast.LENGTH_SHORT).show()
+        val label = runCatching { ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
+        Parental.guard(ctx, pkg, label) {
+            val i = ctx.packageManager.getLaunchIntentForPackage(pkg)
+            if (i == null || runCatching { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isFailure)
+                Toast.makeText(ctx, ctx.getString(R.string.home_cant_open), Toast.LENGTH_SHORT).show()
+        }
     }
 }
 

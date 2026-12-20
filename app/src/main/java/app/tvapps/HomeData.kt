@@ -75,7 +75,9 @@ object Channels {
     fun launch(ctx: Context, p: ChProgram): Boolean = runCatching {
         val uri = p.intentUri ?: return false
         val i = Intent.parseUri(uri, Intent.URI_INTENT_SCHEME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        ctx.startActivity(i)
+        // пакет берём и из самой ссылки: канал может открывать другую программу, чем указано у карточки
+        val tpkg = i.component?.packageName ?: i.`package` ?: p.pkg
+        Parental.guard(ctx, if (tpkg.isNotBlank()) tpkg else p.pkg, p.title) { runCatching { ctx.startActivity(i) } }
         true
     }.getOrDefault(false)
 }
@@ -415,36 +417,46 @@ object WeatherData {
      * Загружает погоду; пустой город: место определяется по адресу в интернете. Свежее значение (до 30 минут) берётся из памяти.
      * Источник выбирается в настройках виджета: «Авто» пробует Open-Meteo, потом MET Norway, потом wttr.in; при сбое всех возвращается последний удачный ответ из памяти.
      */
+    private fun resolvePlace(sp: android.content.SharedPreferences, city: String, lang: String): WxPlace {
+        val place: WxPlace
+        if (city.isBlank()) {
+            val p = locateByIp(sp)!!
+            place = WxPlace(p.first, p.second, p.third, sp.getString("ip_tz", null))
+        } else {
+            val xy = Regex("^\\s*(-?\\d{1,3}(?:\\.\\d+)?)\\s*[,;\\s]\\s*(-?\\d{1,3}(?:\\.\\d+)?)\\s*$").matchEntire(city)
+            if (xy != null) {
+                // место задано координатами: «широта, долгота»
+                val la = xy.groupValues[1].toDouble(); val lo = xy.groupValues[2].toDouble()
+                place = WxPlace(la, lo, java.lang.String.format(java.util.Locale.US, "%.2f, %.2f", la, lo))
+            } else {
+                // геокодер ищет название на выбранном языке: пробуем язык интерфейса, потом украинский, русский и английский
+                var found: WxPlace? = null
+                try {
+                    for (l in listOf(lang, "uk", "ru", "en").distinct()) {
+                        val g = JSONObject(get("https://geocoding-api.open-meteo.com/v1/search?name=" + java.net.URLEncoder.encode(city, "UTF-8") + "&count=1&language=" + l))
+                        val r = g.optJSONArray("results")?.optJSONObject(0)
+                        if (r != null) { found = WxPlace(r.getDouble("latitude"), r.getDouble("longitude"), r.optString("name", city), r.optString("timezone").ifBlank { null }); break }
+                    }
+                } catch (e: Exception) { Log.w("TVApps", "геокодер погоды: ${e.message}") }
+                if (found == null) found = nominatim(city, lang)?.let { WxPlace(it.first, it.second, it.third) }
+                place = found ?: throw IllegalStateException("город не найден: " + city)
+            }
+        }
+        return place
+    }
+
     fun load(ctx: Context, city: String, lang: String, force: Boolean = false): Weather? {
         val sp = ctx.getSharedPreferences("tvapps_weather", Context.MODE_PRIVATE)
         val sel = WxSrc.id(ctx)
         val old = cached(ctx, city, lang)
-        old?.let { if (!force && System.currentTimeMillis() - it.at < WxSrc.ttlMs(sel) && it.at >= WxSrc.forceAfter(ctx) && (sel == WxSrc.AUTO || it.src == sel)) return it }
+        old?.let { if (!force && System.currentTimeMillis() - it.at < WxSrc.ttlMs(sel) && it.at >= WxSrc.forceAfter(ctx) && (sel == WxSrc.AUTO || it.src == sel)) {
+            // место для клёва запоминается и при свежем кэше погоды (иначе клёв ждал бы следующей загрузки)
+            if (!sp.contains("bite_lat") || sp.getString("bite_for", null) != city) runCatching { val pl = resolvePlace(sp, city, lang); BiteBridge.setPlace(ctx, pl.lat, pl.lon, pl.name, city) }
+            return it
+        } }
         return runCatching {
-            val place: WxPlace
-            if (city.isBlank()) {
-                val p = locateByIp(sp)!!
-                place = WxPlace(p.first, p.second, p.third, sp.getString("ip_tz", null))
-            } else {
-                val xy = Regex("^\\s*(-?\\d{1,3}(?:\\.\\d+)?)\\s*[,;\\s]\\s*(-?\\d{1,3}(?:\\.\\d+)?)\\s*$").matchEntire(city)
-                if (xy != null) {
-                    // место задано координатами: «широта, долгота»
-                    val la = xy.groupValues[1].toDouble(); val lo = xy.groupValues[2].toDouble()
-                    place = WxPlace(la, lo, java.lang.String.format(java.util.Locale.US, "%.2f, %.2f", la, lo))
-                } else {
-                    // геокодер ищет название на выбранном языке: пробуем язык интерфейса, потом украинский, русский и английский
-                    var found: WxPlace? = null
-                    try {
-                        for (l in listOf(lang, "uk", "ru", "en").distinct()) {
-                            val g = JSONObject(get("https://geocoding-api.open-meteo.com/v1/search?name=" + java.net.URLEncoder.encode(city, "UTF-8") + "&count=1&language=" + l))
-                            val r = g.optJSONArray("results")?.optJSONObject(0)
-                            if (r != null) { found = WxPlace(r.getDouble("latitude"), r.getDouble("longitude"), r.optString("name", city), r.optString("timezone").ifBlank { null }); break }
-                        }
-                    } catch (e: Exception) { Log.w("TVApps", "геокодер погоды: ${e.message}") }
-                    if (found == null) found = nominatim(city, lang)?.let { WxPlace(it.first, it.second, it.third) }
-                    place = found ?: throw IllegalStateException("город не найден: " + city)
-                }
-            }
+            val place = resolvePlace(sp, city, lang)
+            runCatching { BiteBridge.setPlace(ctx, place.lat, place.lon, place.name, city) }
             val apiKey = WxSrc.key(ctx)
             appCtx = ctx.applicationContext
             Log.i("TVApps", "погода: выбран источник $sel, ключ ${if (apiKey.isBlank()) "пуст" else "задан"}")

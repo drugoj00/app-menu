@@ -368,7 +368,7 @@ fun AppMenu(e: Entry, hidden: Boolean, onToggleHide: () -> Unit, onSelect: () ->
         provider.cardPx = with(dn) { cardW.roundToPx() }
         provider.panelPx = with(dn) { panelW.roundToPx() }
         provider.panelGapPx = with(dn) { gapW.roundToPx() }
-        val pickShortcut: (Shortcut) -> Unit = { sc -> onClose(); runCatching { ctx.startActivity(sc.intent) }.onFailure { toast(ctx, ctx.getString(R.string.cant_open)) } }
+        val pickShortcut: (Shortcut) -> Unit = { sc -> onClose(); Parental.guard(ctx, e.pkg, e.label) { runCatching { ctx.startActivity(sc.intent) }.onFailure { toast(ctx, ctx.getString(R.string.cant_open)) } } }
         val panel: @Composable () -> Unit = { ShortcutsPanel(shortcuts, e, panelW, pickShortcut) }
         val cardBody: @Composable () -> Unit = {
         Column(Modifier.width(cardW)) {

@@ -549,7 +549,7 @@ private fun HomeAppTile(
                 }
             }
             // 29.0: число уведомлений программы (красная таблетка в правом верхнем углу плитки)
-            if (item.kind == "app") NumBadgeView(el.entry?.takeIf { !it.isFolder }?.pkg, (sizeDp * 0.30f).coerceIn(14f, 24f).dp, Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp))
+            if (item.kind == "app") NumBadgeView(el.entry?.takeIf { !it.isFolder }?.pkg, (sizeDp * 0.30f).coerceIn(14f, 24f).dp, Modifier.align(when (Cfg.numPos) { 1 -> Alignment.TopStart; 2 -> Alignment.BottomEnd; 3 -> Alignment.BottomStart; else -> Alignment.TopEnd }).offset(x = if (Cfg.numPos == 1 || Cfg.numPos == 3) (-2).dp else 2.dp, y = if (Cfg.numPos >= 2) 2.dp else (-2).dp))
             }
             if (showLabel) {
                 // слово не должно рваться посреди: если перенос пришёлся внутрь слова, шрифт уменьшается (не меньше 9 sp)

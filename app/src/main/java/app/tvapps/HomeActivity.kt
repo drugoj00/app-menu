@@ -124,6 +124,7 @@ class HomeActivity : ComponentActivity(), HasFx {
         val l = runCatching { base.getSharedPreferences("tvapps", MODE_PRIVATE).getString("lang", "") }.getOrNull().orEmpty()
         langAtStart = l; sysAtStart = AppLoc.system.language
         if (l.isEmpty()) { java.util.Locale.setDefault(AppLoc.system); super.attachBaseContext(base); return }
+        if (l == LangPack.CUSTOM) { LangPack.load(base); java.util.Locale.setDefault(LangPack.locale()); super.attachBaseContext(LangPack.wrap(base)); return }
         val loc = java.util.Locale(l)
         java.util.Locale.setDefault(loc)
         val conf = android.content.res.Configuration(base.resources.configuration)
@@ -446,11 +447,11 @@ private fun HomeScreen(tick: Int, again: Int) {
             if (!ok) Toast.makeText(ctx, ctx.getString(R.string.failed), Toast.LENGTH_SHORT).show()
         }
     }
-    val openApp: (Entry) -> Unit = { e ->
+    val openApp: (Entry) -> Unit = { e -> Parental.guard(ctx, e.pkg, e.label) {
         Cfg.countLaunch(e.pkg)
         runCatching { ctx.startActivity(e.launch) }.onFailure { Toast.makeText(ctx, ctx.getString(R.string.cant_open), Toast.LENGTH_SHORT).show() }
         if (AllPanel.focusInside || System.currentTimeMillis() - HomeDock.allOpenedAt < 120_000) HomeDock.afterLaunch(ctx)   // запуск из панели «Все приложения»: док по настройке закрывается
-    }
+    } }
     val openMenu = {
         if (!Cfg.menuOff) {
         // «Дом» уезжает влево, меню приезжает справа (при выключенной анимации и в лёгком режиме сразу)
@@ -472,7 +473,7 @@ private fun HomeScreen(tick: Int, again: Int) {
     }
     // когда закрывается любое окно, курсор пульта возвращается на плитку, где он был (а не прыгает наверх)
     val overlaysOpen = dlg != null || TopUi.recents.value || TopUi.notifs.value || TopUi.hdmi.value || versionsFor != null || updatesFor != null || updatesAll ||
-        Voice.picking.value || Voice.capturing.value
+        Voice.picking.value || Voice.capturing.value || Parental.pending != null
     val wasOpen = remember { booleanArrayOf(false) }
     LaunchedEffect(overlaysOpen) {
         if (!overlaysOpen && wasOpen[0]) {
@@ -533,7 +534,7 @@ private fun HomeScreen(tick: Int, again: Int) {
         }) {
             HomeBackground(layout.bg, scrolled = { softDown })
             LiveFlyersOverlay(layout.bg)
-            Column(Modifier.fillMaxSize().padding(horizontal = if (narrow) 10.dp else 32.dp, vertical = if (narrow) 10.dp else 16.dp)) {
+            Column(Modifier.fillMaxSize().padding(Overscan.pad()).padding(horizontal = if (narrow) 10.dp else 32.dp, vertical = if (narrow) 10.dp else 16.dp)) {
                 run {
                     Column(Modifier.fillMaxSize()) {
                         if (!Integrity.statusOk()) androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.integrity_warn) + " [" + Integrity.why + "]", color = androidx.compose.ui.graphics.Color(0xFFF87171), fontSize = androidx.compose.ui.unit.TextUnit(13f, androidx.compose.ui.unit.TextUnitType.Sp))
@@ -678,6 +679,7 @@ private fun HomeScreen(tick: Int, again: Int) {
                 },
             )
         }
+        ParentalHost()
         versionsFor?.let { e -> HalfUi { VersionsDialog(e.pkg, e.label) { versionsFor = null } } }
         updatesFor?.let { e -> HalfUi { UpdatesDialog(e.pkg, e.label) { updatesFor = null } } }
         if (updatesAll) HalfUi { UpdatesAllDialog { updatesAll = false } }

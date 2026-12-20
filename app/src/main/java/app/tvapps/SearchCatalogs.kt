@@ -211,6 +211,12 @@ object Catalogs {
 
     /** Открывает материал в программе-источнике по её собственной ссылке. */
     fun open(ctx: Context, g: CatGroup, it: CatItem, q: String): Boolean {
+        // 30.0: материал из закрытой родительским контролем программы тоже просит PIN
+        if (Parental.needsPin(ctx, g.pkg)) { Parental.guard(ctx, g.pkg, g.label) { openNow(ctx, g, it, q) }; return true }
+        return openNow(ctx, g, it, q)
+    }
+
+    private fun openNow(ctx: Context, g: CatGroup, it: CatItem, q: String): Boolean {
         fun build(withComponent: Boolean): Intent {
             val i = Intent(it.action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if (withComponent && !it.component.isNullOrBlank()) i.component = ComponentName(g.pkg, it.component) else i.setPackage(g.pkg)
@@ -328,7 +334,7 @@ private fun CatCard(g: CatGroup, item: CatItem, q: String, focusReq: androidx.co
             }),
             Opt(stringResource(R.string.cat_launch_app, g.label), "", onClick = {
                 menu = false
-                ctx.packageManager.getLaunchIntentForPackage(g.pkg)?.let { Cfg.countLaunch(g.pkg); runCatching { ctx.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                ctx.packageManager.getLaunchIntentForPackage(g.pkg)?.let { li -> Parental.guard(ctx, g.pkg, g.label) { Cfg.countLaunch(g.pkg); runCatching { ctx.startActivity(li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } }
             }),
             Opt(stringResource(R.string.cat_copy), "", onClick = {
                 menu = false

@@ -96,7 +96,13 @@ internal fun HomeBackground(bg: HBg, menu: Boolean = false, scrolled: () -> Bool
                     )
                 }
             }
-            "video" -> VideoBg(HomeBgFiles.media(ctx, menu).path, bg.fit == "stretch", HomeStore.imgTick, bg.blur, volume = bg.sound, heavy = bg.heavy)
+            "video" -> {
+                // 30.0: увеличение и сдвиг видео-фона (настройка «Обои из интернета» - Видео)
+                val vc = remember(HomeStore.imgTick, menu) { WallNet.crop(ctx, (if (menu) "menu" else "home") + "_v", false) }
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().graphicsLayer { scaleX = vc.zoom; scaleY = vc.zoom; transformOrigin = androidx.compose.ui.graphics.TransformOrigin((vc.ox + 1f) / 2f, (vc.oy + 1f) / 2f) }) {
+                    VideoBg(HomeBgFiles.media(ctx, menu).path, bg.fit == "stretch", HomeStore.imgTick, bg.blur, volume = bg.sound, heavy = bg.heavy)
+                }
+            }
             "anim" -> AnimBg(HomeBgFiles.media(ctx, menu).path, bg.fit == "stretch", HomeStore.imgTick)
         }
         if (bg.card && !menu) CardBgLayer(light)

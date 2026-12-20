@@ -386,7 +386,7 @@ fun HomeDockHost() {
                                 onClick = {
                                     if (HomeDock.moving.value == e.pkg) HomeDock.moving.value = null
                                     else if (System.currentTimeMillis() - lpAt > 900)
-                                        ctx.packageManager.getLaunchIntentForPackage(e.pkg)?.let { Cfg.countLaunch(e.pkg); runCatching { ctx.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }; HomeDock.afterLaunch(ctx) }
+                                        ctx.packageManager.getLaunchIntentForPackage(e.pkg)?.let { Parental.guard(ctx, e.pkg, e.pkg) { Cfg.countLaunch(e.pkg); runCatching { ctx.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }; HomeDock.afterLaunch(ctx) } }
                                 },
                             )
                             .padding(horizontal = 4.dp, vertical = if (bnOn) (6 + HomeDock.bnHeightDp(ctx) * 0.12f).dp else 3.dp),

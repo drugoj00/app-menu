@@ -422,8 +422,13 @@ internal fun WidgetQrDialog(ref: String, onDone: (String) -> Unit, onClose: () -
 // ------------------------------------------------------------------ 28.0: ярлыки на экраны программ
 
 internal fun runShortcut(ctx: Context, uri: String) {
-    val ok = runCatching { ctx.startActivity(Intent.parseUri(uri, Intent.URI_INTENT_SCHEME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
-    if (!ok) Toast.makeText(ctx, ctx.getString(R.string.home_cant_open), Toast.LENGTH_SHORT).show()
+    val i = runCatching { Intent.parseUri(uri, Intent.URI_INTENT_SCHEME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }.getOrNull()
+    val pkg = i?.component?.packageName ?: i?.`package` ?: ""
+    // 30.0: ярлык закрытой программы тоже просит PIN
+    Parental.guard(ctx, pkg, pkg) {
+        val ok = i != null && runCatching { ctx.startActivity(i) }.isSuccess
+        if (!ok) Toast.makeText(ctx, ctx.getString(R.string.home_cant_open), Toast.LENGTH_SHORT).show()
+    }
 }
 
 private fun addShortcut(ctx: Context, rowId: String, intent: Intent, name: String, icon: Bitmap?) {

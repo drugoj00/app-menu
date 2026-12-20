@@ -71,6 +71,14 @@ object Cfg {
     /** Новые установленные приложения сами попадают на «Дом» (строка «Новые приложения»). */
     var homeAutoAdd by mutableStateOf(true); private set
     var numBadges by mutableStateOf(true); private set      // 29.0: красные числа уведомлений на значках программ
+    /** 30.0 (просьба Sergenty, 4PDA): вид числа уведомлений. Форма: 0 кружок/таблетка, 1 скруглённый квадрат; размер: 0 меньше, 1 обычный, 2 больше; цвета: индексы палитр NumBadge. */
+    var numShape by mutableStateOf(0); private set
+    var numSize by mutableStateOf(1); private set
+    var numBg by mutableStateOf(0); private set
+    var numFg by mutableStateOf(0); private set
+    var numRing by mutableStateOf(0); private set
+    /** положение числа на значке: 0 справа вверху, 1 слева вверху, 2 справа внизу, 3 слева внизу (30.0) */
+    var numPos by mutableStateOf(0); private set
     /** 26.11.2026 (st0p0r на 4PDA): при запуске программы значком открывать «Дом», а не «Приложения» */
     var startHome by mutableStateOf(false); private set
     /** 26.11.2026 (владелица): программы, уведомления которых скрыты в окне и в цифре колокольчика (глазок справа у строки); показать скрытые можно в самом окне */
@@ -178,6 +186,8 @@ object Cfg {
         if (::sp.isInitialized) return
         sp = ctx.getSharedPreferences("tvapps", Context.MODE_PRIVATE)
         reload()
+        if (lang == LangPack.CUSTOM) LangPack.load(ctx)
+        Overscan.load(ctx)
     }
 
     /** Заново читает настройки (после восстановления из копии). */
@@ -252,6 +262,12 @@ object Cfg {
         homeModule = sp.getBoolean("home_module", true)
         homeAutoAdd = sp.getBoolean("home_auto_add", true)
         numBadges = sp.getBoolean("num_badges", true)
+        numShape = sp.getInt("num_shape", 0).coerceIn(0, 1)
+        numSize = sp.getInt("num_size", 1).coerceIn(0, 2)
+        numBg = sp.getInt("num_bg", 0).coerceIn(0, NumBadge.bgColors.size - 1)
+        numFg = sp.getInt("num_fg", 0).coerceIn(0, NumBadge.fgColors.size - 1)
+        numRing = sp.getInt("num_ring", 0).coerceIn(0, 2)
+        numPos = sp.getInt("num_pos", 0).coerceIn(0, 3)
         startHome = sp.getBoolean("start_home", false)
         notifHidden = sp.getStringSet("notif_hidden", emptySet()).orEmpty().toSet()
         menuModule = sp.getBoolean("menu_module", true)
@@ -317,6 +333,13 @@ object Cfg {
     val menuOff: Boolean get() = !menuModule && homeModule
     fun toggleNotifHidden(pkg: String) { notifHidden = if (pkg in notifHidden) notifHidden - pkg else notifHidden + pkg; sp.edit().putStringSet("notif_hidden", notifHidden).apply(); runCatching { NotifService.refreshBadgeNow() } }
     fun changeStartHome(v: Boolean) { startHome = v; sp.edit().putBoolean("start_home", v).apply() }
+    private fun numChanged() { for (r in NotifService.listeners) runCatching { r.run() } }
+    fun changeNumShape(v: Int) { numShape = v; sp.edit().putInt("num_shape", v).apply(); numChanged() }
+    fun changeNumSize(v: Int) { numSize = v; sp.edit().putInt("num_size", v).apply(); numChanged() }
+    fun changeNumBg(v: Int) { numBg = v; sp.edit().putInt("num_bg", v).apply(); numChanged() }
+    fun changeNumFg(v: Int) { numFg = v; sp.edit().putInt("num_fg", v).apply(); numChanged() }
+    fun changeNumPos(v: Int) { numPos = v; sp.edit().putInt("num_pos", v).apply(); numChanged() }
+    fun changeNumRing(v: Int) { numRing = v; sp.edit().putInt("num_ring", v).apply(); numChanged() }
     fun changeNumBadges(v: Boolean) { numBadges = v; sp.edit().putBoolean("num_badges", v).apply(); for (r in NotifService.listeners) runCatching { r.run() } }
     fun changeHomeAutoAdd(v: Boolean) { homeAutoAdd = v; sp.edit().putBoolean("home_auto_add", v).apply() }
     fun changeHomeModule(v: Boolean) { homeModule = v; sp.edit().putBoolean("home_module", v).apply() }

@@ -175,8 +175,10 @@ object QuickActions {
     private fun lastApp(a: Activity) {
         val e = AppsMem.list.filter { it.pkg != a.packageName && Cfg.lastLaunch(it.pkg) > 0L }.maxByOrNull { Cfg.lastLaunch(it.pkg) }
         if (e == null) { Toast.makeText(a, a.getString(R.string.qa_no_last), Toast.LENGTH_SHORT).show(); return }
-        runCatching { Cfg.countLaunch(e.pkg); a.startActivity(e.launch) }
-            .onFailure { Toast.makeText(a, a.getString(R.string.home_cant_open), Toast.LENGTH_SHORT).show() }
+        Parental.guard(a, e.pkg, e.label) {
+            runCatching { Cfg.countLaunch(e.pkg); a.startActivity(e.launch) }
+                .onFailure { Toast.makeText(a, a.getString(R.string.home_cant_open), Toast.LENGTH_SHORT).show() }
+        }
     }
 
     private fun toMenu(a: Activity, extra: (Intent) -> Unit = {}) {

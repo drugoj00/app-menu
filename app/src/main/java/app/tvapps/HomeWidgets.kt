@@ -93,7 +93,7 @@ private fun openWidgetApp(ctx: Context, ref: String): Boolean = runCatching {
     val pkg = android.appwidget.AppWidgetManager.getInstance(ctx).getAppWidgetInfo(ref.toInt()).provider.packageName
     val pm = ctx.packageManager
     val i = pm.getLeanbackLaunchIntentForPackage(pkg) ?: pm.getLaunchIntentForPackage(pkg) ?: return false
-    ctx.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    Parental.guard(ctx, pkg, pkg) { runCatching { ctx.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
     true
 }.getOrDefault(false)
 
@@ -269,6 +269,10 @@ private fun WeatherBody(w: HWidget, tick: Int, refreshTick: Int) {
         }
         return
     }
+    // 30.0: плагины данных (клёв от модуля «Рыбалка» и другие): строка под погодой и цветная полоска под днями
+    val infoRev = InfoPlugins.rev.intValue
+    val infos by produceState<List<InfoPlugins.Info>>(emptyList(), wd.at, infoRev) { value = withContext(Dispatchers.IO) { runCatching { InfoPlugins.collect(ctx) }.getOrDefault(emptyList()) } }
+    val barColors = infos.firstNotNullOfOrNull { it.bar }
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.CenterStart) {
         val bh = maxHeight.value
         val big = (bh * 0.30f).coerceIn(20f, 46f)
@@ -337,6 +341,9 @@ private fun WeatherBody(w: HWidget, tick: Int, refreshTick: Int) {
                         if (s.wxMoon) add(Moon.text(System.currentTimeMillis()))
                     }
                     if (sunMoon.isNotEmpty() && bh >= 100f && showSun) Text(sunMoon.joinToString("  "), color = if (s.cInfo != 0L) cInfo else t.hint, fontSize = (13f * k * s.infoSz / 100f * fit).sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = ts)
+                    if (bh >= 100f && showSun) infos.filter { it.text.isNotBlank() }.take(2).forEach { inf ->
+                        Text(inf.text, color = if (inf.color != 0) androidx.compose.ui.graphics.Color(inf.color) else t.hint, fontSize = (13f * k * s.infoSz / 100f * fit).sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = ts)
+                    }
                 }
             }
             if (mode == 1 && wd.hours.isNotEmpty() && daysFit > 0) Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
@@ -356,7 +363,7 @@ private fun WeatherBody(w: HWidget, tick: Int, refreshTick: Int) {
                     }
                 }
             } else if (daysFit > 0) Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                wd.days.take(daysFit).forEach { d ->
+                wd.days.take(daysFit).forEachIndexed { di, d ->
                     val tf0 = minOf(15f * k, dayW / 3.1f).coerceAtLeast(9f)
                     val icon0 = if (wide) minOf((bh * 0.16f).coerceIn(18f, 30f), dayW * 0.6f) else minOf(15f, dayW * 0.6f).coerceAtLeast(11f)
                     val c = colFit(if (dayW < 44f) 3 else 2, tf0, icon0)
@@ -375,6 +382,7 @@ private fun WeatherBody(w: HWidget, tick: Int, refreshTick: Int) {
                             Text(WxUnits.tempShort(d.max, s), color = maxC, fontSize = tf.sp, maxLines = 1, softWrap = false, style = ts)
                             Text(WxUnits.tempShort(d.min, s), color = minC, fontSize = tf.sp, maxLines = 1, softWrap = false, style = ts)
                         }
+                        barColors?.getOrNull(di)?.let { bc -> Box(Modifier.padding(top = 3.dp).fillMaxWidth(0.7f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(androidx.compose.ui.graphics.Color(bc))) }
                     }
                 }
             }

@@ -323,7 +323,7 @@ fun WallNetDialog(initial: String, onOwn: () -> Unit, onOwnVideo: () -> Unit, on
     val srcLabels = mapOf(
         "commons" to "Wikimedia Commons", "nasa" to "NASA", "openverse" to "Openverse",
         "pexels" to "Pexels · " + stringResource(R.string.wn_own_key), "unsplash" to "Unsplash · " + stringResource(R.string.wn_own_key),
-        "pixabay" to "Pixabay · " + stringResource(R.string.wn_own_key), "link" to stringResource(R.string.vid_link),
+        "pixabay" to "Pixabay · " + stringResource(R.string.wn_own_key), "link" to stringResource(R.string.vid_link), "plugin" to stringResource(R.string.wn_src_plugin),
     )
     val catLabels = mapOf("nature" to R.string.wn_cat_nature, "space" to R.string.wn_cat_space, "city" to R.string.wn_cat_city, "abstract" to R.string.wn_cat_abstract)
 
@@ -356,6 +356,17 @@ fun WallNetDialog(initial: String, onOwn: () -> Unit, onOwnVideo: () -> Unit, on
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (s in (if (video) WallNet.VSOURCES else WallNet.SOURCES)) Chip(srcLabels[s].orEmpty(), src == s) { WallNet.setCfg(ctx, target, if (video) "vsrc" else "src", s); tick++ }
             }
+            if (!video && src == "plugin") {
+                val plugins = remember(tick) { WallPlugins.list(ctx) }
+                if (plugins.isEmpty()) Text(stringResource(R.string.wn_plugin_none), color = t.hint, fontSize = 12.sp)
+                else {
+                    Text(stringResource(R.string.wn_plugin_pick), color = t.sub, fontSize = 13.sp)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val cp = WallPlugins.chosen(ctx).ifBlank { plugins.first().pkg }
+                        for (pl in plugins) Chip(pl.label, cp == pl.pkg) { WallPlugins.choose(ctx, pl.pkg); tick++ }
+                    }
+                }
+            }
             if (video && src == "link") OutlinedTextField(
                 link, { link = it; WallNet.put(ctx, "vlink", it) }, singleLine = true, colors = fields,
                 label = { Text(stringResource(R.string.vid_link_label)) }, modifier = Modifier.fillMaxWidth(),
@@ -377,6 +388,22 @@ fun WallNetDialog(initial: String, onOwn: () -> Unit, onOwnVideo: () -> Unit, on
                     if (target == initial && initial != "saver") Chip(stringResource(if (video) R.string.vid_own else R.string.wn_cat_own), false) { if (video) onOwnVideo() else onOwn() }
                 }
             } else if (target == initial && initial != "saver") Chip(stringResource(R.string.vid_own), false) { onOwnVideo() }
+            if (video && target != "saver") {
+                // 30.0: увеличение и сдвиг видео-фона
+                var vtick by remember(target) { mutableStateOf(0) }
+                val vk = remember(target, vtick) { WallNet.crop(ctx, target + "_v", false) }
+                fun setV(ox: Float, oy: Float, z: Float) { WallNet.setCrop(ctx, target + "_v", false, WallNet.Crop(ox.coerceIn(-1f, 1f), oy.coerceIn(-1f, 1f), z.coerceIn(1f, 4f))); vtick++ }
+                Text(stringResource(R.string.vz_title) + " · " + (vk.zoom * 100).toInt() + "%", color = t.sub, fontSize = 13.sp)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Chip("−", false) { setV(vk.ox, vk.oy, vk.zoom - 0.1f) }
+                    Chip("+", false) { setV(vk.ox, vk.oy, vk.zoom + 0.1f) }
+                    Chip("←", false) { setV(vk.ox - 0.1f, vk.oy, vk.zoom) }
+                    Chip("→", false) { setV(vk.ox + 0.1f, vk.oy, vk.zoom) }
+                    Chip("↑", false) { setV(vk.ox, vk.oy - 0.1f, vk.zoom) }
+                    Chip("↓", false) { setV(vk.ox, vk.oy + 0.1f, vk.zoom) }
+                    Chip(stringResource(R.string.vz_reset), false) { setV(0f, 0f, 1f) }
+                }
+            }
             Text(stringResource(R.string.wn_orient), color = t.sub, fontSize = 13.sp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 for ((o, r) in listOf("auto" to R.string.wn_orient_auto, "land" to R.string.wn_orient_land, "port" to R.string.wn_orient_port))

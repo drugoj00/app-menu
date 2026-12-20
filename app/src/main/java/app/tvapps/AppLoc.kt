@@ -20,6 +20,7 @@ object AppLoc {
     @Volatile private var memoLoc: Locale? = null
     fun resolve(lang: String, system: Locale): Locale {
         if (lang.isBlank()) return system
+        if (lang == LangPack.CUSTOM) return LangPack.locale()
         val l = memoLoc
         if (l != null && memoLang == lang) return l
         return Locale(lang).also { memoLoc = it; memoLang = lang }

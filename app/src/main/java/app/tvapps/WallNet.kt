@@ -63,12 +63,12 @@ object WallNet {
     private fun lengthOf(c: java.net.URLConnection): Long = if (android.os.Build.VERSION.SDK_INT >= 24) c.contentLengthLong else c.contentLength.toLong()
 
     private const val UA = "AppMenu/6.0 (https://github.com/drugoj00/app-menu; Android launcher wallpaper picker)"
-    val SOURCES = listOf("commons", "nasa", "openverse", "pexels", "unsplash")
+    val SOURCES = listOf("commons", "nasa", "openverse", "pexels", "unsplash", "plugin")
     val CATS = listOf("nature", "space", "city", "abstract")
     const val CACHE_MAX = 20
 
     fun sourceName(s: String) = when (s) {
-        "commons" -> "Wikimedia Commons"; "nasa" -> "NASA"; "openverse" -> "Openverse"; "pexels" -> "Pexels"; "unsplash" -> "Unsplash"; "pixabay" -> "Pixabay"; "link" -> "link"; else -> s
+        "commons" -> "Wikimedia Commons"; "nasa" -> "NASA"; "openverse" -> "Openverse"; "pexels" -> "Pexels"; "unsplash" -> "Unsplash"; "pixabay" -> "Pixabay"; "link" -> "link"; "plugin" -> "Plugin"; else -> s
     }
     fun needsKey(s: String) = s == "pexels" || s == "unsplash" || s == "pixabay"
     fun hasKeyField(s: String) = needsKey(s) || s == "nasa"
@@ -376,6 +376,7 @@ object WallNet {
         "openverse" -> openverse(cat, today, portrait)
         "pexels" -> key(ctx, "pexels").let { if (it.isEmpty()) throw WallErr("nokey") else pexels(cat, today, it, portrait) }
         "unsplash" -> key(ctx, "unsplash").let { if (it.isEmpty()) throw WallErr("nokey") else unsplash(cat, today, it, portrait) }
+        "plugin" -> WallPlugins.pics(ctx, cat, today, portrait)
         else -> emptyList()
     }
 
@@ -409,10 +410,23 @@ object WallNet {
         }
         val name = MessageDigest.getInstance("SHA-1").digest(url.toByteArray()).joinToString("") { "%02x".format(it) }.take(16) + ".img"
         val f = File(cacheDir(ctx), name)
-        if (f.isFile && f.length() > 10_000) { f.setLastModified(System.currentTimeMillis()); p.portrait = isPortrait(f); return f }
+        if (!url.startsWith("content://") && f.isFile && f.length() > 10_000) { f.setLastModified(System.currentTimeMillis()); p.portrait = isPortrait(f); return f }
         val tmp = File(cacheDir(ctx), "$name.part")
         var ctype = ""
         try {
+            if (url.startsWith("content://")) {
+                var total = 0L
+                ctx.contentResolver.openInputStream(android.net.Uri.parse(url))!!.use { i -> tmp.outputStream().use { o ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = i.read(buf)
+                        if (n < 0) break
+                        total += n
+                        if (total > 30_000_000L) throw WallErr("bad")
+                        o.write(buf, 0, n)
+                    }
+                } }
+            } else {
             val c = open(url, emptyMap())
             try {
                 check(c)
@@ -431,6 +445,7 @@ object WallNet {
                     }
                 } }
             } finally { c.disconnect() }
+            }
         } catch (e: WallErr) { tmp.delete(); throw e } catch (e: Exception) {
             tmp.delete(); NetErr.set(e)
             android.util.Log.w("TVApps", "обои: загрузка: " + e.javaClass.simpleName + ": " + e.message)

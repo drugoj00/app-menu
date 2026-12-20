@@ -261,6 +261,7 @@ class MainActivity : ComponentActivity(), HasFx {
         val l = runCatching { base.getSharedPreferences("tvapps", MODE_PRIVATE).getString("lang", "") }.getOrNull().orEmpty()
         langAtStart = l; sysAtStart = AppLoc.system.language
         if (l.isEmpty()) { java.util.Locale.setDefault(AppLoc.system); super.attachBaseContext(base); return }
+        if (l == LangPack.CUSTOM) { LangPack.load(base); java.util.Locale.setDefault(LangPack.locale()); super.attachBaseContext(LangPack.wrap(base)); return }
         val loc = java.util.Locale(l)
         java.util.Locale.setDefault(loc)
         val conf = android.content.res.Configuration(base.resources.configuration)
@@ -297,7 +298,9 @@ class MainActivity : ComponentActivity(), HasFx {
                 CompositionLocalProvider(LocalTh provides adaptTheme(tc, mbg), LocalBaseTh provides tc) {
                     Box(Modifier.fillMaxSize().screenFx(fx).background(tc.bg)) {
                         HomeBackground(mbg, menu = true)
-                        AllApps(resumeTick.intValue, asHome, onFullscreenChanged = { applyFullscreen() })
+                        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().padding(Overscan.pad())) {
+                            AllApps(resumeTick.intValue, asHome, onFullscreenChanged = { applyFullscreen() })
+                        }
                     }
                 }
             }
@@ -1242,16 +1245,19 @@ private fun AllApps(tick: Int, asHome: Boolean, onFullscreenChanged: () -> Unit)
         }
         val openApp: (Entry) -> Unit = openApp@{ e ->
             if (e.isFolder) { folderOpen = e.folderId; return@openApp }
-            Cfg.countLaunch(e.pkg)
-            val toHome = Cfg.returnTo == "home"
-            // «Назад» из запущенной программы ведёт туда, куда выбрано: родной экран кладём под программу
-            if (toHome && asHome) runCatching { nativeHomeIntent(ctx)?.let { ctx.startActivity(it) } }
-            runCatching { ctx.startActivity(e.launch) }.onFailure {
-                Toast.makeText(ctx, ctx.getString(R.string.cant_open), Toast.LENGTH_SHORT).show()
+            val go = {
+                Cfg.countLaunch(e.pkg)
+                val toHome = Cfg.returnTo == "home"
+                // «Назад» из запущенной программы ведёт туда, куда выбрано: родной экран кладём под программу
+                if (toHome && asHome) runCatching { nativeHomeIntent(ctx)?.let { ctx.startActivity(it) } }
+                runCatching { ctx.startActivity(e.launch) }.onFailure {
+                    Toast.makeText(ctx, ctx.getString(R.string.cant_open), Toast.LENGTH_SHORT).show()
+                }
+                if (toHome && !asHome) (ctx as? android.app.Activity)?.let { a ->
+                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ a.moveTaskToBack(true) }, 300)
+                }
             }
-            if (toHome && !asHome) (ctx as? android.app.Activity)?.let { a ->
-                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ a.moveTaskToBack(true) }, 300)
-            }
+            Parental.guard(ctx, e.pkg, e.label, go)
         }
         val toggleSel: (Entry) -> Unit = { e -> if (!e.isFolder) selected = if (e.pkg in selected) selected - e.pkg else selected + e.pkg }
         val startSel: (Entry) -> Unit = { e -> if (!e.isFolder) { selectMode = true; selected = selected + e.pkg } }
@@ -1555,7 +1561,8 @@ private fun AllApps(tick: Int, asHome: Boolean, onFullscreenChanged: () -> Unit)
     if (topOnScreen && TopUi.notifs.value) NotificationsDialog { TopUi.notifs.value = false }
     if (topOnScreen && TopUi.hdmi.value) HdmiDialog { TopUi.hdmi.value = false }
     TopUi.appAct.value?.let { p -> if (topOnScreen) AppActionDialog(p) { TopUi.appAct.value = null } }
-    if (topOnScreen && TopUi.recents.value) RecentsDialog(apps, { e -> Cfg.countLaunch(e.pkg); runCatching { ctx.startActivity(e.launch) } }) { TopUi.recents.value = false }
+    ParentalHost()
+    if (topOnScreen && TopUi.recents.value) RecentsDialog(apps, { e -> Parental.guard(ctx, e.pkg, e.label) { Cfg.countLaunch(e.pkg); runCatching { ctx.startActivity(e.launch) } } }) { TopUi.recents.value = false }
     if (deskMenu) HalfUi {
         DeskMenuDialog(
             pagesList.ifEmpty { Desks.list.map { DeskPage(it.id, "", emptyList(), false) } },
