@@ -483,6 +483,8 @@ object WallNet {
         "nokey" -> ctx.getString(R.string.wn_err_nokey)
         "http" -> if ((e as WallErr).code >= 500) ctx.getString(R.string.wn_err_server, e.code) else ctx.getString(R.string.net_err_code, e.code)
         "none" -> ctx.getString(R.string.wn_err_none)
+        "novideo" -> ctx.getString(R.string.wn_err_novideo)
+        "videowait" -> ctx.getString(R.string.wn_err_videowait)
         "bad" -> ctx.getString(R.string.wn_err_bad)
         "big" -> ctx.getString(R.string.wn_err_big)
         else -> (e.javaClass.simpleName + (e.message?.let { ": $it" } ?: ""))
@@ -587,7 +589,7 @@ object WallNet {
     }.getOrNull()
 
     // ---------- видео-обои ----------
-    val VSOURCES = listOf("commons", "nasa", "pexels", "pixabay", "link")
+    val VSOURCES = listOf("commons", "nasa", "pexels", "pixabay", "link", "plugin")
     const val VCACHE_MAX = 3
     private const val VMAX_BYTES = 120_000_000L
 
@@ -656,6 +658,8 @@ object WallNet {
 
     private fun vpic(src: String, title: String, author: String, license: String, url: String, page: String, extra: String = "") =
         WallPic(src, title, author, license, url, page, extra).also { it.video = true }
+
+    fun vpicOf(src: String, title: String, author: String, license: String, url: String, page: String) = vpic(src, title, author, license, url, page)
 
     private fun commonsVideos(cat: String, portrait: Boolean, cap: Int): List<WallPic> {
         val q = enc("filetype:video " + term("commons", cat) + (if (portrait) " vertical" else ""))
@@ -753,6 +757,7 @@ object WallNet {
             "nasa" -> nasaVideos(cat)
             "pexels" -> key(ctx, "pexels").let { if (it.isEmpty()) throw WallErr("nokey") else pexelsVideos(cat, portrait, it, cap) }
             "pixabay" -> key(ctx, "pixabay").let { if (it.isEmpty()) throw WallErr("nokey") else pixabayVideos(cat, portrait, it, cap) }
+            "plugin" -> WallPlugins.videos(ctx, cat, portrait)
             else -> emptyList()
         }
         if (l.isEmpty()) throw WallErr("none")
@@ -762,13 +767,26 @@ object WallNet {
     /** Скачивает видео в кэш (до 3 файлов, файл не больше 120 МБ). */
     fun downloadVideo(ctx: Context, p: WallPic): File {
         val url = if (p.url.isNotEmpty()) p.url else if (p.source == "nasa") nasaVideoResolve(p.extra) else throw WallErr("none")
-        if (!url.startsWith("http")) throw WallErr("bad")
+        val local = url.startsWith("content://")        // 31.0: ролик плагина обоев (приложение на этом же устройстве)
+        if (!url.startsWith("http") && !local) throw WallErr("bad")
         val name = MessageDigest.getInstance("SHA-1").digest(url.toByteArray()).joinToString("") { "%02x".format(it) }.take(16) + ".vid"
         val dir = videoCacheDir(ctx)
         val f = File(dir, name)
         if (f.isFile && f.length() > 50_000) { f.setLastModified(System.currentTimeMillis()); return f }
         val tmp = File(dir, "$name.part")
-        try {
+        if (local) {
+            try {
+                var total = 0L
+                (ctx.contentResolver.openInputStream(Uri.parse(url)) ?: throw WallErr("none")).use { i -> tmp.outputStream().use { o ->
+                    val buf = ByteArray(128 * 1024)
+                    while (true) {
+                        val n = i.read(buf); if (n < 0) break
+                        total += n; if (total > VMAX_BYTES) throw WallErr("big")
+                        o.write(buf, 0, n)
+                    }
+                } }
+            } catch (e: WallErr) { tmp.delete(); throw e } catch (e: Exception) { tmp.delete(); throw WallErr("none") }
+        } else try {
             val c = open(url, emptyMap())
             try {
                 check(c)

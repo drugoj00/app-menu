@@ -10,6 +10,8 @@ import android.net.Uri
  * Меню делает запрос content://<authority>/wallpapers?orientation=land|port&category=nature|space|city|abstract&today=0|1
  * и читает из ответа строки со столбцами: url (https или content://, обязательный), title, author, license, page (необязательные).
  * Для «картинки дня» (today=1) берётся первая строка, иначе случайная. Подробное описание: ТОДО/ПЛАГИНЫ_ОБОИ.md.
+ * 31.0: необязательный столбец video (content://<authority>/..., короткий зацикленный ролик, как у плагина «Конструктора» для Projectivy):
+ * в режиме «Видео» меню берёт ролик из него. Ролик может готовиться плагином несколько десятков секунд, поэтому меню повторяет запрос до двух минут.
  */
 object WallPlugins {
     const val ACTION = "app.tvapps.action.WALLPAPER_PLUGIN"
@@ -50,5 +52,33 @@ object WallPlugins {
             }
         }
         return out
+    }
+
+    /** 31.0: ролик выбранного плагина (столбец video). Плагин готовит ролик в фоне: пока его нет, столбец пуст, запрос повторяется (до [waitMs]). */
+    fun videos(c: Context, cat: String, portrait: Boolean, waitMs: Long = 120_000L): List<WallPic> {
+        val all = list(c)
+        val pl = all.firstOrNull { it.pkg == chosen(c) } ?: all.firstOrNull() ?: throw WallErr("none")
+        val uri = Uri.parse("content://" + pl.authority + "/wallpapers").buildUpon()
+            .appendQueryParameter("orientation", if (portrait) "port" else "land")
+            .appendQueryParameter("category", cat).appendQueryParameter("today", "0").appendQueryParameter("quality", "1").build()
+        val t0 = System.currentTimeMillis()
+        while (true) {
+            val out = ArrayList<WallPic>()
+            val cur = try { c.contentResolver.query(uri, null, null, null, null) } catch (e: Exception) { throw WallErr("none") } ?: throw WallErr("none")
+            cur.use {
+                val iv = it.getColumnIndex("video")
+                if (iv < 0) throw WallErr("novideo")           // плагин роликов не отдаёт
+                fun col(n: String): Int = it.getColumnIndex(n)
+                fun s(n: String) = col(n).let { i -> if (i < 0) "" else it.getString(i).orEmpty() }
+                while (it.moveToNext() && out.size < 20) {
+                    val v = it.getString(iv).orEmpty()
+                    if (!v.startsWith("content://" + pl.authority + "/")) continue      // только свой провайдер плагина
+                    out.add(WallNet.vpicOf("plugin", s("title"), s("author").ifBlank { pl.label }, s("license"), v, s("page")))
+                }
+            }
+            if (out.isNotEmpty()) return out
+            if (System.currentTimeMillis() - t0 > waitMs) throw WallErr("videowait")
+            Thread.sleep(5_000L)
+        }
     }
 }

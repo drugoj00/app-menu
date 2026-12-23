@@ -356,7 +356,7 @@ fun WallNetDialog(initial: String, onOwn: () -> Unit, onOwnVideo: () -> Unit, on
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (s in (if (video) WallNet.VSOURCES else WallNet.SOURCES)) Chip(srcLabels[s].orEmpty(), src == s) { WallNet.setCfg(ctx, target, if (video) "vsrc" else "src", s); tick++ }
             }
-            if (!video && src == "plugin") {
+            if (src == "plugin") {
                 val plugins = remember(tick) { WallPlugins.list(ctx) }
                 if (plugins.isEmpty()) Text(stringResource(R.string.wn_plugin_none), color = t.hint, fontSize = 12.sp)
                 else {
