@@ -110,9 +110,9 @@
     <string name="root_connect_btn">Connect via root</string>
     <string name="root_use_title">Use root instead of ADB</string>
     <string name="root_hint">If the device has root, ADB and a computer are not needed. Root is granted in the root manager app (Superuser tab, turn this app on): the request window may not appear. The switch decides what is used at start; the ADB connect buttons switch to ADB.</string>
-    <string name="wn_pending">Image loaded. Press “Apply: %1$s” to set it.</string>
+    <string name="wn_pending">Wallpaper loaded. Press “Apply: %1$s” to set it.</string>
     <string name="wn_ask_title">Set this wallpaper?</string>
-    <string name="wn_ask_text">The image is loaded but not applied to “%1$s”.</string>
+    <string name="wn_ask_text">The wallpaper is loaded but not applied to “%1$s”.</string>
     <string name="wn_ask_yes">Apply</string>
     <string name="wn_ask_no">Do not apply</string>
     <string name="root_sensor_title">Use root for the idle sensor</string>

@@ -36,6 +36,8 @@
     <string name="wn_err_key">The key was not accepted. Check it or clear the field</string>
     <string name="wn_err_nokey">This source needs your own key: enter it in the field below the source</string>
     <string name="wn_err_none">Nothing suitable found. Press Another one or choose another topic</string>
+    <string name="wn_err_novideo">This plugin does not provide video. Choose another plugin or switch to Pictures</string>
+    <string name="wn_err_videowait">The plugin has not prepared the clip yet. Press Another one in a minute</string>
     <string name="wn_orient">Wallpaper orientation</string>
     <string name="wn_orient_auto">Auto (by the screen)</string>
     <string name="wn_orient_land">Landscape</string>
