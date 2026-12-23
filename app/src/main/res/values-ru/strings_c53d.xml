@@ -36,6 +36,8 @@
     <string name="wn_err_key">Ключ не принят. Проверьте его или очистите поле</string>
     <string name="wn_err_nokey">Для этого источника нужен свой ключ: введите его в поле под источниками</string>
     <string name="wn_err_none">Подходящего не нашлось. Нажмите «Другая» или выберите другую тему</string>
+    <string name="wn_err_novideo">Этот плагин не отдаёт видео. Выберите другой плагин или режим «Картинки»</string>
+    <string name="wn_err_videowait">Плагин ещё не подготовил ролик. Нажмите «Другая» через минуту</string>
     <string name="wn_orient">Ориентация обоев</string>
     <string name="wn_orient_auto">Авто (по экрану)</string>
     <string name="wn_orient_land">Альбомная</string>

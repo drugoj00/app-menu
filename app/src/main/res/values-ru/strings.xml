@@ -110,9 +110,9 @@
     <string name="root_connect_btn">Подключить через root</string>
     <string name="root_use_title">Использовать root вместо ADB</string>
     <string name="root_hint">Если на устройстве есть root, ADB и компьютер не нужны. Root выдаётся в программе управления root (вкладка «Суперпользователь», включить это приложение): окна запроса может не быть. Что использовать при запуске, решает переключатель; кнопки подключения ADB переключают на ADB.</string>
-    <string name="wn_pending">Картинка загружена. Нажмите «Поставить: %1$s», чтобы применить.</string>
+    <string name="wn_pending">Обои загружены. Нажмите «Поставить: %1$s», чтобы применить.</string>
     <string name="wn_ask_title">Поставить эти обои?</string>
-    <string name="wn_ask_text">Картинка загружена, но ещё не поставлена на «%1$s».</string>
+    <string name="wn_ask_text">Обои загружены, но ещё не поставлены на «%1$s».</string>
     <string name="wn_ask_yes">Поставить</string>
     <string name="wn_ask_no">Не ставить</string>
     <string name="root_sensor_title">Использовать root для датчика бездействия</string>
