@@ -145,6 +145,8 @@ class HomeActivity : ComponentActivity(), HasFx {
             return
         }
         HomeStore.init(this)
+        // холодный запуск: список и значки из кэша читаются сразу, не дожидаясь первого кадра (иначе ряды «Дома» пустые, пока он не нарисуется)
+        if (AppsMem.list.isEmpty()) applicationContext.let { app -> Thread { runCatching { AppCache.first(app) } }.start() }
         // запасной путь автозапуска: «Дом» стартовал вскоре после включения, а приёмник загрузки запуск не выполнил (одна загрузка = один запуск)
         if (android.os.SystemClock.elapsedRealtime() < 240_000L) runCatching { Autostart.onBoot(this, "home") }
         WallNet.autoRefresh(this)
@@ -360,15 +362,17 @@ private fun HomeScreen(tick: Int, again: Int) {
     val seenIcon = remember { intArrayOf(Cfg.iconTick) }
     LaunchedEffect(tick, Cfg.iconTick, Cfg.listTick) {
         if (apps.isEmpty()) {
-            val cached = withContext(Dispatchers.Default) { AppCache.load(ctx) }
-            if (cached.isNotEmpty() && apps.isEmpty()) { apps = cached; AppsMem.list = cached }
+            val cached = withContext(Dispatchers.Default) { AppCache.first(ctx) }
+            if (cached.isNotEmpty() && apps.isEmpty()) apps = cached
         }
         // значки заново для всех приложений только один раз после смены значков (раньше после первой же смены так шла каждая перезагрузка списка)
         val forced = seenIcon[0] != Cfg.iconTick
         seenIcon[0] = Cfg.iconTick
         if (forced || System.currentTimeMillis() - AppsMem.stamp > 30_000L || apps.isEmpty()) {
             val before = apps
-            val fresh = withContext(Dispatchers.Default) { loadApps(ctx, before, reuse = !forced) }
+            // «Дом» тоже пишет кэш: раньше его писали только меню и включение устройства, и после обновления программы у того, кто живёт
+            // на «Доме», каждый холодный запуск начинался с пустых рядов на всё время перебора приложений (жалоба с 4PDA, 25.12.2026)
+            val fresh = withContext(Dispatchers.Default) { loadApps(ctx, before, reuse = !forced).also { if (it !== before) AppCache.saveLater(ctx, it, forced) } }
             if (forced || !sameApps(apps, fresh)) {
                 // пока курсор двигают, ждём тишины 2,5 с: плитки не перестраиваются под пальцами, фокус остаётся на своём значке
                 var waited = 0

@@ -299,6 +299,17 @@ private fun AppsRow(
     }
     val els = manual + auto
     val density = LocalDensity.current
+    // список приложений ещё не прочитан (первый запуск, кэш стёрт системой): строка не пустая, поэтому не «+» и не «пусто», а место под плитки
+    val waiting = row.items.count { it.kind == "app" || it.kind == "folder" }
+    if (els.isEmpty() && byPkg.isEmpty() && (waiting > 0 || row.auto == "fav" || row.auto == "recent" || row.auto == "new")) {
+        val w = if (row.itemMode == "banner") row.size * 16f / 9f else row.size.toFloat()
+        Row(Modifier.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(row.gap.dp)) {
+            repeat(if (waiting > 0) waiting.coerceAtMost(8) else row.count.coerceIn(1, 6)) {
+                Box(Modifier.size(w.dp, row.size.dp).background(LocalTh.current.tile, RoundedCornerShape(12.dp)))
+            }
+        }
+        return
+    }
     if (els.isEmpty() && row.auto.isNotEmpty()) {
         HomeBox(
             Modifier.padding(horizontal = 4.dp), focusReq = firstReq, bg = LocalTh.current.tile,

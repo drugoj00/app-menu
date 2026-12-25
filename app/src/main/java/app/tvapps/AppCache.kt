@@ -33,7 +33,34 @@ object AppCache {
 
     private fun fileName(e: Entry) = IconCacheRules.name(e.pkg, e.updated, IconCacheRules.ICON_PIPELINE_VERSION, BuildConfig.VERSION_CODE)
 
-    fun save(ctx: Context, list: List<Entry>, force: Boolean = false) {
+    /** Время обновления у записи, поднятой из кэша от прежней версии приложения или программы: загрузка списка такую запись перерисует. */
+    private const val OLD = -1L
+    private val firstLock = Any()
+    private val saveLock = Any()
+
+    /** Первый список после запуска процесса: читается с диска один раз, кто бы ни спросил первым (окно «Дома» начинает чтение ещё до первого кадра). */
+    fun first(ctx: Context): List<Entry> = synchronized(firstLock) {
+        if (AppsMem.list.isEmpty()) {
+            val t0 = android.os.SystemClock.elapsedRealtime()
+            val cached = load(ctx)
+            android.util.Log.i("TVApps", "перф: список из кэша (${cached.size}, прежних значков ${cached.count { it.updated == OLD }}) ${android.os.SystemClock.elapsedRealtime() - t0} мс")
+            if (AppsMem.list.isEmpty()) AppsMem.list = cached
+        }
+        AppsMem.list
+    }
+
+    /** Запись кэша в отдельном потоке: показ списка её не ждёт. */
+    fun saveLater(ctx: Context, list: List<Entry>, force: Boolean = false) {
+        val app = ctx.applicationContext
+        Thread {
+            runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND) }
+            save(app, list, force)
+        }.start()
+    }
+
+    fun save(ctx: Context, list: List<Entry>, force: Boolean = false): Unit = synchronized(saveLock) {
+        // пустой или временный список (не хватило памяти на загрузку) прежний кэш не затирает
+        if (list.isEmpty() || list.any { it.updated == OLD }) return
         runCatching {
             migrate(ctx)
             val arr = JSONArray()
@@ -47,7 +74,10 @@ object AppCache {
                     // в кэш идёт готовая картинка плитки (128 px); пустой или чёрный значок в кэш не записывается (перерисуется при следующей загрузке)
                     val b: Bitmap = e.bmp?.asAndroidBitmap() ?: runCatching { e.icon.toBitmap(128, 128) }.getOrNull() ?: continue
                     if (IconQuality.isBadBitmap(b)) continue
-                    f.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    // через временный файл: процесс могут снять посреди записи
+                    val part = File(dir, "$name.part")
+                    part.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    if (!part.renameTo(f)) continue
                 }
                 keep[e.pkg] = name
                 arr.put(
@@ -56,9 +86,12 @@ object AppCache {
                         .put("i", e.installed).put("u", e.updated).put("f", name),
                 )
             }
-            // старые файлы значков (прежний формат имени, прежнее время обновления, удалённые приложения) удаляются
+            val part = File(ctx.filesDir, "apps_cache.json.part")
+            part.writeText(arr.toString())
+            if (!part.renameTo(listFile(ctx))) return
+            // старые файлы значков (прежний формат имени, прежнее время обновления, удалённые приложения) удаляются после записи списка:
+            // если процесс снимут посреди записи, прежний список не останется со ссылками на уже удалённые значки
             IconCacheRules.stale(dir.list()?.toList().orEmpty(), keep).forEach { File(dir, it).delete() }
-            listFile(ctx).writeText(arr.toString())
         }
     }
 
@@ -74,10 +107,11 @@ object AppCache {
             for (n in 0 until arr.length()) {
                 val o = arr.getJSONObject(n)
                 val pkg = o.getString("p")
-                // актуальность по PackageManager: приложение обновилось или удалено, пока программа не работала, значит старый значок не показываем
+                // удалённое приложение не показываем; обновившееся (или обновилась сама программа) показываем с прежним значком до загрузки списка
                 val pmUpdated = runCatching { pm.getPackageInfo(pkg, 0).lastUpdateTime }.getOrNull() ?: continue
                 val name = o.optString("f")
-                if (!IconCacheRules.isCurrent(name, pkg, pmUpdated, IconCacheRules.ICON_PIPELINE_VERSION, BuildConfig.VERSION_CODE)) continue
+                val current = IconCacheRules.isCurrent(name, pkg, pmUpdated, IconCacheRules.ICON_PIPELINE_VERSION, BuildConfig.VERSION_CODE)
+                if (!current && !IconCacheRules.isShowable(name, pkg, IconCacheRules.ICON_PIPELINE_VERSION)) continue
                 val file = File(dir, name)
                 val bitmap = BitmapFactory.decodeFile(file.path) ?: continue
                 // пустые и чёрные значки в кэш не записываются (см. save), поэтому здесь они не проверяются заново: проверка пикселей
@@ -87,7 +121,7 @@ object AppCache {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
                 out.add(
                     Entry(pkg, o.getString("l"), BitmapDrawable(ctx.resources, bitmap), o.getBoolean("s"), launch,
-                        o.optLong("i"), o.optLong("u"), bitmap.asImageBitmap()),
+                        o.optLong("i"), if (current) o.optLong("u") else OLD, bitmap.asImageBitmap()),
                 )
             }
             out
