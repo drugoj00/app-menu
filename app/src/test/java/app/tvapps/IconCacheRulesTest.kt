@@ -30,6 +30,14 @@ class IconCacheRulesTest {
         assertFalse("другой пакет", IconCacheRules.isCurrent(n, "a.c", 100L, v, 10))
     }
 
+    @Test fun previousVersionIconIsShownUntilReload() {
+        val n = IconCacheRules.name("a.b", 100L, v, 10)
+        assertTrue("обновилась программа или приложение: значок показываем временно", IconCacheRules.isShowable(n, "a.b", v))
+        assertFalse("сменился способ отрисовки", IconCacheRules.isShowable(n, "a.b", v + 1))
+        assertFalse("другой пакет", IconCacheRules.isShowable(n, "a.c", v))
+        assertFalse("старый формат имени", IconCacheRules.isShowable("a.b.png", "a.b", v))
+    }
+
     @Test fun staleFilesAreOldFormatOldTimeAndOtherPackages() {
         val keepName = IconCacheRules.name("a.b", 200L, v, 10)
         val files = listOf(
