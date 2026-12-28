@@ -14,13 +14,13 @@ App Menu replaces the stock app list with a big grid made for a remote and for t
 
 ## Download
 
-**Version 32.0.** [AppMenu-32.0.apk](https://github.com/drugoj00/app-menu/releases/latest/download/AppMenu-32.0.apk) · [Releases](https://github.com/drugoj00/app-menu/releases)
+**Version 33.0.** [AppMenu-33.0.apk](https://github.com/drugoj00/app-menu/releases/latest/download/AppMenu-33.0.apk) · [Releases](https://github.com/drugoj00/app-menu/releases)
 
-SHA-256: `5240894b4287ac7793f777a219932975d3c9413834f67955f3b6a2c346c2aa78`
+SHA-256: `45c171328d00063cc0a8c6832bc6158de989bbfacaa2b12653e955a7943425f5`
 
-## What's new in 32.0
+## What's new in 33.0
 
-- The Home screen no longer shows empty tiles after launch and after an update: icons appear right away
+- Fixed empty tiles on the Home screen: icons no longer disappear when the system clears the cache
 
 ## Features
 
@@ -57,7 +57,7 @@ SHA-256: `5240894b4287ac7793f777a219932975d3c9413834f67955f3b6a2c346c2aa78`
 
 ## Quick start
 
-1. Download AppMenu-32.0.apk and install it (allow installing from this source if Android asks). The icon “App Menu” appears in the list of apps (on a TV box in the Leanback launcher).
+1. Download AppMenu-33.0.apk and install it (allow installing from this source if Android asks). The icon “App Menu” appears in the list of apps (on a TV box in the Leanback launcher).
 2. Open it: apps are launched with OK or a tap, a long press (or holding OK, or the Menu key) opens the action card. To use it instead of the stock menu turn on “Launcher mode” in Settings.
 3. To act on other apps connect ADB: Settings → “Connect ADB”. Android 9 and older TV boxes with network ADB connect by themselves. Android 11+: turn on the “App Menu” service in Accessibility once, press “Connect automatically”. Android 10 and older: run adb tcpip 5555 once from a computer (repeat after a reboot). With root none of this is needed: allow root for the app once and it connects by itself.
 
