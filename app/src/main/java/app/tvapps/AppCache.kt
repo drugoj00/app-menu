@@ -1,5 +1,6 @@
 package app.tvapps
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -20,10 +21,22 @@ import java.io.File
  */
 object AppCache {
     private fun listFile(ctx: Context) = File(ctx.filesDir, "apps_cache.json")
-    private fun iconDir(ctx: Context) = File(ctx.cacheDir, "icons_cache")
+    // 29.12.2026: значки лежали в cacheDir, а система сама стирает кэш, когда на приставке мало места: список из кэша читался пустым
+    // (все записи без файла значка отбрасывались) и «Дом» рисовал пустые плитки (жалоба с 4PDA). Теперь это обычные файлы программы.
+    private fun iconDir(ctx: Context) = File(ctx.filesDir, "icons_cache")
+
+    /** Значки из прежнего места (cacheDir) переносятся один раз, чтобы после обновления программы «Дом» не начинался с пустых плиток. */
+    private fun moveFromCache(ctx: Context) {
+        val old = File(ctx.cacheDir, "icons_cache")
+        if (!old.isDirectory) return
+        val dir = iconDir(ctx)
+        if (!dir.exists() && old.renameTo(dir)) return
+        old.deleteRecursively()
+    }
 
     /** Один раз при первом запуске версии с новым кэшем значков: прежний кэш (имена <пакет>.png, в том числе чёрные значки) удаляется целиком. */
     private fun migrate(ctx: Context) {
+        moveFromCache(ctx)
         val sp = ctx.getSharedPreferences("tvapps", Context.MODE_PRIVATE)
         if (sp.getBoolean("icons_migrated_v3", false)) return
         iconDir(ctx).deleteRecursively()
@@ -111,17 +124,19 @@ object AppCache {
                 val pmUpdated = runCatching { pm.getPackageInfo(pkg, 0).lastUpdateTime }.getOrNull() ?: continue
                 val name = o.optString("f")
                 val current = IconCacheRules.isCurrent(name, pkg, pmUpdated, IconCacheRules.ICON_PIPELINE_VERSION, BuildConfig.VERSION_CODE)
-                if (!current && !IconCacheRules.isShowable(name, pkg, IconCacheRules.ICON_PIPELINE_VERSION)) continue
-                val file = File(dir, name)
-                val bitmap = BitmapFactory.decodeFile(file.path) ?: continue
+                val cls = o.getString("c")
+                val showable = current || IconCacheRules.isShowable(name, pkg, IconCacheRules.ICON_PIPELINE_VERSION)
+                val fromFile = if (showable) BitmapFactory.decodeFile(File(dir, name).path) else null
+                // файла значка нет (стёрт или прежней отрисовки): программа всё равно остаётся в списке с обычным значком системы, а не пропадает
+                val bitmap = fromFile ?: runCatching { pm.getActivityIcon(ComponentName(pkg, cls)).toBitmap(128, 128) }.getOrNull() ?: continue
                 // пустые и чёрные значки в кэш не записываются (см. save), поэтому здесь они не проверяются заново: проверка пикселей
                 // каждого значка при запуске занимала на слабой приставке заметную долю времени до первого списка
                 val cat = if (o.optString("t") == "tv") Intent.CATEGORY_LEANBACK_LAUNCHER else Intent.CATEGORY_LAUNCHER
-                val launch = Intent(Intent.ACTION_MAIN).addCategory(cat).setClassName(pkg, o.getString("c"))
+                val launch = Intent(Intent.ACTION_MAIN).addCategory(cat).setClassName(pkg, cls)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
                 out.add(
                     Entry(pkg, o.getString("l"), BitmapDrawable(ctx.resources, bitmap), o.getBoolean("s"), launch,
-                        o.optLong("i"), if (current) o.optLong("u") else OLD, bitmap.asImageBitmap()),
+                        o.optLong("i"), if (current && fromFile != null) o.optLong("u") else OLD, bitmap.asImageBitmap()),
                 )
             }
             out
